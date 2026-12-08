@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Projections{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow"><span class="eyebrow-dot"></span> PILOTAGE DES EFFECTIFS</p><h1>Projections de personnel</h1><p class="lead">Vos chiffres aujourd'hui. Vos décisions de demain.</p></div><a class="button button-dark" href="{{ url_for('web.new_scenario') }}"><span aria-hidden="true">＋</span> Nouveau scénario</a></div>
+<section class="card filters" aria-label="Filtres">
+  <form method="get" action="{{ url_for('web.dashboard') }}" hx-get="{{ url_for('web.dashboard') }}" hx-target="#projection" hx-swap="outerHTML" hx-trigger="change, submit" hx-indicator="#chargement">
+    <div class="field"><label for="department_id">Département</label><select id="department_id" name="department_id" {% if not departments %}disabled{% endif %}>{% for department in departments %}<option value="{{ department.id }}" {% if department.id|string == selected %}selected{% endif %}>{{ department.name }}</option>{% endfor %}</select></div>
+    <button class="button button-dark" type="submit" {% if not departments %}disabled{% endif %}>Afficher</button>
+    <span id="chargement" class="htmx-indicator" role="status">Chargement…</span>
+  </form>
+  <p><span class="security-dot"></span> Périmètre sécurisé · Données fictives</p>
+</section>
+{% include "_projection.html" %}
+{% endblock %}

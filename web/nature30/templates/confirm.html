@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Confirmation{% endblock %}
+{% block content %}
+<section class="card error-card">
+  <p class="eyebrow">CONFIRMATION</p>
+  <h1>{% if action == 'submit' %}Soumettre ce scénario ?{% elif action == 'approve' %}Approuver ce scénario ?{% else %}Refuser ce scénario ?{% endif %}</h1>
+  <p><strong>{{ item.name }}</strong> · scénario n° {{ scenario_id }}. Le service de données vérifiera vos droits et l'état du scénario.</p>
+  {% include "_scenario_details.html" %}
+  {% if impact is not none %}<p>Impact total sur {{ months_count }} mois : <strong>{{ impact|chf }}</strong>. Aperçu d'un seul scénario sur la base actuelle, non publié.</p>{% else %}<p>L'impact n'est pas calculé pour un refus. Consultez l'aperçu si les sources sont disponibles.</p>{% endif %}
+  {% if reason %}<p><strong>Motif :</strong> {{ reason }}</p>{% endif %}
+  <form method="post" action="{{ url_for('web.submit_scenario' if action == 'submit' else 'web.decide_scenario', scenario_id=scenario_id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="confirm" value="yes">
+    {% if action != 'submit' %}<input type="hidden" name="decision" value="{{ action }}"><input type="hidden" name="reason" value="{{ reason }}">{% endif %}
+    <button class="button button-dark" type="submit">Confirmer</button>
+    <a class="button button-outline" href="{{ url_for('web.scenarios') }}">Annuler</a>
+  </form>
+</section>
+{% endblock %}

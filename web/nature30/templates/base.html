@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false}'>
+  <title>{% block title %}Nature 30{% endblock %} · Helvetia Horizon</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='htmx.min.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+  <a class="skip" href="#contenu">Aller au contenu</a>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('web.dashboard') }}"><span class="brand-mark">N<span>30</span></span><span>nature<span class="brand-number">30</span><small>Helvetia Horizon</small></span></a>
+    {% if session.get('access_token') %}
+    <nav aria-label="Navigation principale">
+      <a href="{{ url_for('web.dashboard') }}"{% if request.endpoint == 'web.dashboard' %} aria-current="page"{% endif %}>Vue d'ensemble</a>
+      <a href="{{ url_for('web.scenarios') }}"{% if request.endpoint in ['web.scenarios', 'web.new_scenario', 'web.preview_scenario'] %} aria-current="page"{% endif %}>Scénarios</a>
+      <a href="{{ url_for('web.reconciliations') }}"{% if request.endpoint in ['web.reconciliations', 'web.prepare_reconciliation', 'web.confirm_reconciliation'] %} aria-current="page"{% endif %}>Publication</a>
+    </nav>
+    <form method="post" action="{{ url_for('web.logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button button-outline" type="submit">Déconnexion</button>
+    </form>
+    {% endif %}
+  </header>
+  <main id="contenu" class="page">{% with messages = get_flashed_messages() %}{% for message in messages %}<p class="flash" role="status">{{ message }}</p>{% endfor %}{% endwith %}{% block content %}{% endblock %}</main>
+  <footer><span>Nature 30 · Helvetia Horizon</span><span>Données fictives · Référentiel inspiré du MCH2 · CHF</span></footer>
+</body>
+</html>

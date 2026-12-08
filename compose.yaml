@@ -1,0 +1,213 @@
+name: nature30
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-trust-ca: &trust-ca
+  SSL_CERT_FILE: ${TRUST_CA_FILE:-/etc/ssl/certs/ca-certificates.crt}
+  REQUESTS_CA_BUNDLE: ${TRUST_CA_FILE:-/etc/ssl/certs/ca-certificates.crt}
+
+x-api-env: &api-env
+  DATABASE_URL: postgresql+psycopg://app:${APP_DB_PASSWORD:?run scripts/init_env.py}@postgres:5432/app
+  OIDC_ISSUER: https://${PUBLIC_HOST:?run scripts/init_env.py}/iam/realms/nature30
+  OIDC_AUDIENCE: nature30-api
+  <<: *trust-ca
+
+services:
+  caddy:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    mem_limit: 128m
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?run scripts/init_env.py}
+      ADMIN_ALLOWED_IPS: ${ADMIN_ALLOWED_IPS:-private_ranges}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      front:
+        aliases:
+          - ${PUBLIC_HOST}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
+    logging: *logging
+
+  web:
+    build:
+      context: ./web
+    image: nature30-web:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      API_BASE_URL: http://api:8000
+      OIDC_ISSUER: https://${PUBLIC_HOST}/iam/realms/nature30
+      OIDC_CLIENT_ID: nature30-web
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?run scripts/init_env.py}
+      OIDC_REDIRECT_URI: https://${PUBLIC_HOST}/auth/callback
+      WEB_SECRET_KEY: ${WEB_SECRET_KEY:?run scripts/init_env.py}
+      SESSION_DB_PATH: /var/lib/nature30/sessions/sessions.sqlite3
+      <<: *trust-ca
+    volumes:
+      - web_sessions:/var/lib/nature30/sessions
+    networks: [front]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    logging: *logging
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    image: nature30-api:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    mem_limit: 384m
+    environment: *api-env
+    networks: [front, data]
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    logging: *logging
+
+  # One-shot: schema migrations, then the synthetic dataset when the database is empty.
+  init:
+    image: nature30-api:${IMAGE_TAG:-latest}
+    restart: "no"
+    environment:
+      <<: *api-env
+      DEMO_START: ${DEMO_START:-2027-01}
+    command:
+      - sh
+      - -ec
+      - |
+        python -m alembic -c api/alembic.ini upgrade head
+        python -m flask --app api.wsgi init-demo --start "$$DEMO_START" --if-empty
+    networks: [data]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *logging
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    restart: unless-stopped
+    mem_limit: 1g
+    command: ["start", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?run scripts/init_env.py}
+      KC_DB_POOL_MAX_SIZE: "10"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-nature30-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?run scripts/init_env.py}
+      KC_HOSTNAME: https://${PUBLIC_HOST}/iam
+      KC_HTTP_RELATIVE_PATH: /iam
+      KC_HTTP_MANAGEMENT_RELATIVE_PATH: /
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      JAVA_OPTS_KC_HEAP: -Xms128m -Xmx512m
+      # Placeholders substituted into the imported realm file.
+      PUBLIC_HOST: ${PUBLIC_HOST}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
+      DEMO_PASSWORD_FINANCE: ${DEMO_PASSWORD_FINANCE:?run scripts/init_env.py}
+      DEMO_PASSWORD_HR: ${DEMO_PASSWORD_HR:?run scripts/init_env.py}
+      DEMO_PASSWORD_MANAGER: ${DEMO_PASSWORD_MANAGER:?run scripts/init_env.py}
+    volumes:
+      - ./deploy/keycloak/nature30-realm.json:/opt/keycloak/data/import/nature30-realm.json:ro
+    networks: [front, data]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - /bin/bash
+        - -ec
+        - 'exec 3<>/dev/tcp/127.0.0.1/9000; printf "GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3; read -r -t 3 status <&3; [[ "$$status" == *" 200 "* ]]'
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+    logging: *logging
+
+  postgres:
+    image: postgres:19-alpine
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init_env.py}
+      POSTGRES_DB: app
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./deploy/postgres-init.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    logging: *logging
+
+  # `docker compose --profile test run --rm smoke` : end-to-end check through the public URL.
+  smoke:
+    image: nature30-web:${IMAGE_TAG:-latest}
+    profiles: [test]
+    restart: "no"
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST}
+      DEMO_START: ${DEMO_START:-2027-01}
+      DEMO_PASSWORD_FINANCE: ${DEMO_PASSWORD_FINANCE}
+      DEMO_PASSWORD_HR: ${DEMO_PASSWORD_HR}
+      DEMO_PASSWORD_MANAGER: ${DEMO_PASSWORD_MANAGER}
+      <<: *trust-ca
+    volumes:
+      - ./scripts/smoke.py:/smoke.py:ro
+    command: ["python", "/smoke.py"]
+    networks: [front]
+    depends_on:
+      web:
+        condition: service_healthy
+      caddy:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
+networks:
+  front:
+  data:
+    internal: true
+
+volumes:
+  postgres_data:
+  web_sessions:
+  caddy_data:
+  caddy_config:

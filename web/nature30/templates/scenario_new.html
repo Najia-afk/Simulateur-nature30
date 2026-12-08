@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Créer un scénario{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">SCÉNARIOS · NOUVEAU BROUILLON</p><h1>Donnez vie à une hypothèse.</h1><p class="lead">Choisissez une situation, définissez son périmètre et mesurez son impact.</p></div><a class="button button-outline" href="{{ url_for('web.scenarios') }}">← Retour aux scénarios</a></div>
+<section class="card projection">
+  <form method="get" action="{{ url_for('web.new_scenario') }}" class="department-picker">
+    <div class="field"><label for="department">Département</label><select id="department" name="department_id" {% if not departments %}disabled{% endif %}>{% for dept in departments %}<option value="{{ dept.id }}" {% if dept.id|string == department_id %}selected{% endif %}>{{ dept.name }}</option>{% endfor %}</select></div>
+    <button class="button button-outline" type="submit" {% if not departments %}disabled{% endif %}>Changer de département</button>
+  </form>
+  {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+  {% if department_id %}
+  <p class="notice">La création enregistre un brouillon ; l'aperçu suit l'enregistrement. Aucune projection n'est publiée.</p>
+  <form method="post" action="{{ url_for('web.create_scenario') }}" class="scenario-form" data-scenario-form data-retirement-end="{{ targets.horizon.end }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="department_id" value="{{ department_id }}">
+    <div class="field"><label for="name">Intitulé</label><input id="name" name="name" maxlength="120" value="{{ values.get('name', '') }}" required></div>
+    <div class="field"><label for="kind">Type de scénario</label><select id="kind" name="kind" required>
+      {% for id, label in [('recruitment', 'Recrutement · équipe'), ('retirement', 'Retraite · personne'), ('activity_change', 'Changement de taux · personne'), ('salary_adjustment', 'Ajustement salarial · personne ou équipe'), ('temporary_staff', 'Renfort temporaire · équipe'), ('external_service', 'Prestation externe · équipe')] %}
+      <option value="{{ id }}" {% if values.get('kind') == id %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></div>
+    <div class="field wide"><label for="target" data-target-label>Personne ou équipe concernée</label><select id="target" name="target" required><option value="">Choisir une cible</option>
+      <optgroup label="Équipes">{% for target in targets.teams %}{% set target_value = 'team:' ~ target.id %}<option value="{{ target_value }}" {% if values.get('target') == target_value %}selected{% endif %}>{{ target.name }}</option>{% endfor %}</optgroup>
+      <optgroup label="Personnes">{% for target in targets.employees %}{% set target_value = 'employee:' ~ target.id %}<option value="{{ target_value }}" {% if values.get('target') == target_value %}selected{% endif %}>{{ target.name }}</option>{% endfor %}</optgroup>
+    </select></div>
+    <div class="field"><label for="start_date" data-start-label>Début de l'effet</label><input id="start_date" name="start_date" type="date" min="{{ targets.horizon.start }}" max="{{ targets.horizon.end }}" value="{{ values.get('start_date', '') }}" required></div>
+    <div class="field" data-end-field><label for="end_date">Fin de période</label><input id="end_date" name="end_date" type="date" min="{{ targets.horizon.start }}" max="{{ targets.horizon.end }}" value="{{ values.get('end_date', '') }}" required></div>
+    <p class="form-hint wide" data-retirement-hint>Pour une retraite, indiquez la date du départ : son effet se poursuit jusqu'au {{ horizon_end }}, fin de la projection.</p>
+    <fieldset class="wide" data-parameters><legend>Hypothèses</legend>
+      <p class="form-hint">Deux décimales au maximum, avec un point. Les mois partiels sont calculés au prorata des jours calendaires.</p>
+      <p class="form-hint" data-hint-kinds="recruitment temporary_staff">Pour un recrutement ou un renfort, le coût inclut des charges fictives de 20 %.</p>
+      <div class="parameters">
+        <div class="field" data-kinds="recruitment temporary_staff"><label for="monthly_salary">Salaire mensuel · CHF</label><input id="monthly_salary" name="monthly_salary" type="number" step="0.01" min="0" max="1000000" value="{{ values.get('monthly_salary', '') }}"></div>
+        <div class="field" data-kinds="recruitment temporary_staff activity_change"><label for="etp">Taux d'activité · ETP</label><input id="etp" name="etp" type="number" step="0.01" min="0.01" max="1" value="{{ values.get('etp', '') }}"></div>
+        <div class="field" data-kinds="salary_adjustment"><label for="percent">Variation salariale · %</label><input id="percent" name="percent" type="number" step="0.01" min="-100" max="1000" value="{{ values.get('percent', '') }}"></div>
+        <div class="field" data-kinds="external_service"><label for="monthly_cost">Coût mensuel · CHF</label><input id="monthly_cost" name="monthly_cost" type="number" step="0.01" min="0" max="1000000" value="{{ values.get('monthly_cost', '') }}"></div>
+      </div>
+      <p class="form-hint" data-no-parameters hidden>Ce scénario ne nécessite pas d'hypothèse complémentaire.</p>
+    </fieldset>
+    <div class="field wide"><label for="reason">Motif</label><textarea id="reason" name="reason" maxlength="1000" rows="3" required>{{ values.get('reason', '') }}</textarea></div>
+    <div class="wide"><button class="button button-dark" type="submit">Créer le brouillon et afficher l'aperçu</button> <a class="button button-outline" href="{{ url_for('web.scenarios') }}">Annuler</a></div>
+  </form>
+  {% else %}<div class="empty">Aucun département disponible.</div>{% endif %}
+</section>
+{% endblock %}

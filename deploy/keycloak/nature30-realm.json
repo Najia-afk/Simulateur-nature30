@@ -1,0 +1,125 @@
+{
+  "realm": "nature30",
+  "displayName": "Nature 30 - Helvetia Horizon",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "accessTokenLifespan": 900,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["fr", "en"],
+  "defaultLocale": "fr",
+  "passwordPolicy": "length(12)",
+  "roles": {
+    "realm": [
+      { "name": "finance", "description": "Direction financière : décide et publie" },
+      { "name": "hr", "description": "Ressources humaines : lecture globale" },
+      { "name": "manager", "description": "Responsable de département" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "nature30-web",
+      "name": "Nature 30",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${OIDC_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["https://${PUBLIC_HOST}/auth/callback"],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "https://${PUBLIC_HOST}/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "nature30-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "department",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "department_id",
+            "claim.name": "department_id",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "finance",
+      "firstName": "Finance",
+      "lastName": "Démo",
+      "email": "finance@nature30.invalid",
+      "emailVerified": true,
+      "enabled": true,
+      "realmRoles": ["finance"],
+      "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD_FINANCE}", "temporary": false }]
+    },
+    {
+      "username": "hr",
+      "firstName": "RH",
+      "lastName": "Démo",
+      "email": "hr@nature30.invalid",
+      "emailVerified": true,
+      "enabled": true,
+      "realmRoles": ["hr"],
+      "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD_HR}", "temporary": false }]
+    },
+    {
+      "username": "manager-finance",
+      "firstName": "Responsable Finance",
+      "lastName": "Démo",
+      "email": "manager-finance@nature30.invalid",
+      "emailVerified": true,
+      "enabled": true,
+      "realmRoles": ["manager"],
+      "attributes": { "department_id": ["1"] },
+      "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD_MANAGER}", "temporary": false }]
+    },
+    {
+      "username": "manager-rh",
+      "firstName": "Responsable RH",
+      "lastName": "Démo",
+      "email": "manager-rh@nature30.invalid",
+      "emailVerified": true,
+      "enabled": true,
+      "realmRoles": ["manager"],
+      "attributes": { "department_id": ["2"] },
+      "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD_MANAGER}", "temporary": false }]
+    },
+    {
+      "username": "manager-it",
+      "firstName": "Responsable IT",
+      "lastName": "Démo",
+      "email": "manager-it@nature30.invalid",
+      "emailVerified": true,
+      "enabled": true,
+      "realmRoles": ["manager"],
+      "attributes": { "department_id": ["3"] },
+      "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD_MANAGER}", "temporary": false }]
+    }
+  ]
+}

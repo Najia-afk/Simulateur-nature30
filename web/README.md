@@ -1,0 +1,37 @@
+# Front Nature 30
+
+Flask / Jinja / HTMX (servi localement), Gunicorn sur Alpine / Python 3.15. Le front ne lit pas la base
+métier : il appelle l'API avec le jeton de l'utilisateur et n'en déduit aucune permission.
+
+## Configuration
+
+| Variable | Description |
+|---|---|
+| `WEB_SECRET_KEY` | Secret d'au moins 32 octets (CSRF, cookies). |
+| `OIDC_ISSUER` | Issuer exact du realm Keycloak, HTTPS. |
+| `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Client confidentiel ; sans secret, client public PKCE. |
+| `OIDC_REDIRECT_URI` | `https://<hôte>/auth/callback`, enregistrée exactement dans Keycloak. |
+| `API_BASE_URL` | HTTPS, ou HTTP uniquement vers un nom de service Docker sans point (`http://api:8000`). |
+| `SESSION_DB_PATH` | Fichier SQLite de sessions, dans un répertoire privé inscriptible. |
+
+Toutes les URL OIDC doivent être HTTPS, sans identifiants, requête ni fragment.
+
+## Sécurité
+
+Authorization code + PKCE S256, signature RS256 ; état, nonce, issuer, audience et expiration validés.
+Cookie `__Host-nature30` (`Secure`, `HttpOnly`, `SameSite=Lax`) ne contenant qu'un identifiant aléatoire ;
+le jeton d'accès reste côté serveur dans SQLite (volume privé `0700`, chiffrement du disque et sauvegardes
+protégées à votre charge). Session de 30 minutes maximum, plus courte si le jeton expire ; pas de refresh
+token. La déconnexion supprime la session locale, pas la session SSO Keycloak. En-têtes CSP stricte,
+`X-Frame-Options: DENY`, `no-store`. `/health` est public et ne vérifie que le processus.
+
+## Tests
+
+Depuis la racine : `pip install -r requirements-test.txt && python -m pytest -q tests/web`.
+
+## Fonctionnalités
+
+Connexion OIDC, projections mensuelles et graphique (nature 30 / externe), six types de scénarios avec aperçu
+sur la base courante, soumission et décision avec confirmation, publication Finance (sélection sur une page
+ou base seule). Limites : pas d'aperçu avant enregistrement, sélection de publication limitée à une page ;
+après une erreur incertaine, vérifier la liste avant de réessayer.

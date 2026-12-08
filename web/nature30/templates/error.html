@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}Erreur{% endblock %}
+{% block content %}
+<section class="card error-card" role="alert"><p class="eyebrow">INFORMATION · {{ status }}</p><h1>Une action est nécessaire</h1><p>{{ message }}</p><a class="button button-dark" href="{{ url_for('web.dashboard') }}">Retour aux projections</a></section>
+{% endblock %}

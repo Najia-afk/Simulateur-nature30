@@ -1,0 +1,7 @@
+.venv
+.test-data
+.pytest_cache
+__pycache__
+*.pyc
+*.sqlite*
+.env*

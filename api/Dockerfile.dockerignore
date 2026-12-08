@@ -1,0 +1,13 @@
+*
+!api/
+api/*
+!api/*.py
+!api/requirements.txt
+!api/alembic.ini
+!api/Dockerfile
+!api/migrations/
+api/migrations/*
+!api/migrations/env.py
+!api/migrations/versions/
+api/migrations/versions/*
+!api/migrations/versions/*.py

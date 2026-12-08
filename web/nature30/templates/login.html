@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Connexion{% endblock %}
+{% block content %}
+<section class="login-layout">
+  <div>
+    <p class="eyebrow">SIMULATEUR NATURE 30</p>
+    <h1>Anticipez les charges de personnel, en toute clarté.</h1>
+    <p class="lead">Consultez les projections de votre périmètre et suivez les scénarios depuis un espace sécurisé.</p>
+    <div class="feature-list"><span>01 <b>Vision mensuelle</b></span><span>02 <b>Scénarios suivis</b></span><span>03 <b>Accès maîtrisé</b></span></div>
+  </div>
+  <div class="card login-card">
+    <span class="icon-badge" aria-hidden="true">↗</span>
+    <p class="eyebrow">ESPACE SÉCURISÉ</p>
+    <h2>Bienvenue</h2>
+    <p>Identifiez-vous avec votre compte professionnel pour accéder aux données autorisées.</p>
+    <form method="post" action="{{ url_for('web.start_login') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button button-primary full" type="submit">Se connecter avec Keycloak <span aria-hidden="true">→</span></button>
+    </form>
+    <p class="fineprint">Vos droits sont vérifiés par le service de données à chaque consultation.</p>
+  </div>
+</section>
+{% endblock %}

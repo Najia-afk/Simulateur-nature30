@@ -1,0 +1,44 @@
+# Local test only (PUBLIC_HOST ends with .localhost): Caddy signs with its own CA, so the
+# Python services must trust it. Only the public root certificate is shared, never the key.
+x-local-ca: &local-ca
+  type: volume
+  source: local_ca
+  target: /local-ca
+  read_only: true
+
+services:
+  ca-export:
+    image: alpine:3.25
+    restart: "no"
+    volumes:
+      - caddy_data:/data:ro
+      - local_ca:/out
+    command:
+      - sh
+      - -ec
+      - |
+        until [ -s /data/caddy/pki/authorities/local/root.crt ]; do sleep 1; done
+        cp /data/caddy/pki/authorities/local/root.crt /out/root.crt
+        chmod 0644 /out/root.crt
+    depends_on:
+      caddy:
+        condition: service_healthy
+
+  web:
+    volumes:
+      - *local-ca
+    depends_on:
+      ca-export:
+        condition: service_completed_successfully
+  api:
+    volumes:
+      - *local-ca
+    depends_on:
+      ca-export:
+        condition: service_completed_successfully
+  smoke:
+    volumes:
+      - *local-ca
+
+volumes:
+  local_ca:

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Scénarios{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">PILOTAGE · SUIVI</p><h1>Scénarios</h1><p class="lead">Retrouvez les scénarios accessibles à votre compte.</p></div><a class="button button-dark" href="{{ url_for('web.new_scenario') }}">Créer un scénario</a></div>
+<section class="card projection">
+  <div class="section-heading"><div><p class="eyebrow">CONSULTATION</p><h2>Vos scénarios</h2><p>La liste et les droits sont fournis par le service de données.</p></div><span class="pill">{{ scenarios|length }} scénario{% if scenarios|length != 1 %}s{% endif %}</span></div>
+  {% if scenarios %}
+  <div class="table-wrap"><table><thead><tr><th scope="col">Scénario</th><th scope="col">Département</th><th scope="col">Statut</th><th scope="col">Action</th></tr></thead><tbody>
+  {% for item in scenarios %}<tr><th scope="row">{{ item.name or item.title or item.id or 'Sans intitulé' }}{% if item.parameters is mapping %}<details class="scenario-expand"><summary>Voir les informations</summary>{% include "_scenario_details.html" %}</details>{% endif %}</th><td>{{ item.department.name if item.department is mapping else (item.department_name or item.department_id or '—') }}</td><td><span class="status">{{ {'draft': 'Brouillon', 'submitted': 'Soumis', 'approved': 'Approuvé', 'rejected': 'Refusé'}.get(item.status, item.status or 'Non précisé') }}</span></td><td>
+  {% if item.id is integer and item.id > 0 and item.department_id is integer and item.department_id > 0 %}<a class="button button-outline" href="{{ url_for('web.preview_scenario', scenario_id=item.id, department_id=item.department_id) }}">Aperçu</a>{% endif %}
+  {% if item.id is integer and item.id > 0 and item.status == 'draft' %}
+    <form method="post" action="{{ url_for('web.submit_scenario', scenario_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-outline" type="submit">Soumettre</button></form>
+  {% elif item.id is integer and item.id > 0 and item.status == 'submitted' %}
+    <form method="post" action="{{ url_for('web.decide_scenario', scenario_id=item.id) }}" class="decision-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="offset" value="{{ offset }}">
+      <label for="reason-{{ item.id }}">Motif (obligatoire pour un refus)</label><input id="reason-{{ item.id }}" name="reason" maxlength="1000" value="{{ decision_reason if decision_error_id == item.id else '' }}" {% if decision_error_id == item.id %}aria-invalid="true" aria-describedby="reason-error-{{ item.id }}"{% endif %}>
+      {% if decision_error_id == item.id %}<span class="field-error" id="reason-error-{{ item.id }}" role="alert">Indiquez le motif du refus.</span>{% endif %}
+      <button class="button button-outline" name="decision" value="approve" type="submit">Approuver</button>
+      <button class="button button-outline" name="decision" value="reject" type="submit">Refuser</button>
+    </form>
+  {% else %}—{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<div class="empty">Aucun scénario disponible.</div>{% endif %}
+  {% if offset or next_offset is not none %}<nav class="pagination" aria-label="Pagination des scénarios">{% if offset %}<a class="button button-outline" href="{{ url_for('web.scenarios') }}">Première page</a>{% endif %}{% if next_offset is not none %}<a class="button button-outline" href="{{ url_for('web.scenarios', offset=next_offset) }}">Page suivante →</a>{% endif %}</nav>{% endif %}
+  <p class="notice">Le service de données vérifie vos droits et les transitions ; l'aperçu ne publie aucune projection.</p>
+</section>
+{% endblock %}

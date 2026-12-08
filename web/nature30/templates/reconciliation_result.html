@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Résultat de la réconciliation{% endblock %}
+{% block content %}
+<section class="card projection">
+  {% if error %}
+  <h1>Publication non confirmée</h1><p role="alert">{{ error }}</p>
+  {% else %}
+  <h1>Publication confirmée</h1>
+  <p>Version {{ result.version }}{% if result.replayed %} · publication identique déjà existante{% else %} · nouvelle publication{% endif %}.</p>
+  {% endif %}
+  <a class="button button-outline" href="{{ url_for('web.reconciliations') }}">Retour à la réconciliation</a>
+  <a class="button button-outline" href="{{ url_for('web.dashboard') }}">Voir la projection</a>
+</section>
+{% endblock %}
