@@ -20,7 +20,7 @@
     </select></div>
     <div class="field wide"><label for="target" data-target-label>Personne ou équipe concernée</label><select id="target" name="target" required><option value="">Choisir une cible</option>
       <optgroup label="Équipes">{% for target in targets.teams %}{% set target_value = 'team:' ~ target.id %}<option value="{{ target_value }}" {% if values.get('target') == target_value %}selected{% endif %}>{{ target.name }}</option>{% endfor %}</optgroup>
-      <optgroup label="Personnes">{% for target in targets.employees %}{% set target_value = 'employee:' ~ target.id %}<option value="{{ target_value }}" {% if values.get('target') == target_value %}selected{% endif %}>{{ target.name }}</option>{% endfor %}</optgroup>
+      <optgroup label="Personnes">{% for target in targets.employees %}{% set target_value = 'employee:' ~ target.id %}<option value="{{ target_value }}" {% if values.get('target') == target_value %}selected{% endif %}>{{ target.name }} · {{ target.job_title or 'Collaborateur' }} · {{ target.matricule or '' }}{% if target.age %} · {{ target.age }} ans{% endif %}</option>{% endfor %}</optgroup>
     </select></div>
     <div class="field"><label for="start_date" data-start-label>Début de l'effet</label><input id="start_date" name="start_date" type="date" min="{{ targets.horizon.start }}" max="{{ targets.horizon.end }}" value="{{ values.get('start_date', '') }}" required></div>
     <div class="field" data-end-field><label for="end_date">Fin de période</label><input id="end_date" name="end_date" type="date" min="{{ targets.horizon.start }}" max="{{ targets.horizon.end }}" value="{{ values.get('end_date', '') }}" required></div>
@@ -29,7 +29,7 @@
       <p class="form-hint">Deux décimales au maximum, avec un point. Les mois partiels sont calculés au prorata des jours calendaires.</p>
       <p class="form-hint" data-hint-kinds="recruitment temporary_staff">Pour un recrutement ou un renfort, le coût inclut des charges fictives de 20 %.</p>
       <div class="parameters">
-        <div class="field" data-kinds="recruitment temporary_staff"><label for="monthly_salary">Salaire mensuel · CHF</label><input id="monthly_salary" name="monthly_salary" type="number" step="0.01" min="0" max="1000000" value="{{ values.get('monthly_salary', '') }}"></div>
+        <div class="field" data-kinds="recruitment temporary_staff"><label for="monthly_salary">Salaire mensuel brut · CHF (à 100 %, 13e inclus)</label><input id="monthly_salary" name="monthly_salary" type="number" step="0.01" min="0" max="1000000" value="{{ values.get('monthly_salary', '') }}"></div>
         <div class="field" data-kinds="recruitment temporary_staff activity_change"><label for="etp">Taux d'activité · ETP</label><input id="etp" name="etp" type="number" step="0.01" min="0.01" max="1" value="{{ values.get('etp', '') }}"></div>
         <div class="field" data-kinds="salary_adjustment"><label for="percent">Variation salariale · %</label><input id="percent" name="percent" type="number" step="0.01" min="-100" max="1000" value="{{ values.get('percent', '') }}"></div>
         <div class="field" data-kinds="external_service"><label for="monthly_cost">Coût mensuel · CHF</label><input id="monthly_cost" name="monthly_cost" type="number" step="0.01" min="0" max="1000000" value="{{ values.get('monthly_cost', '') }}"></div>

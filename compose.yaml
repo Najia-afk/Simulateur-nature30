@@ -138,6 +138,9 @@ services:
       DEMO_PASSWORD_FINANCE: ${DEMO_PASSWORD_FINANCE:?run scripts/init_env.py}
       DEMO_PASSWORD_HR: ${DEMO_PASSWORD_HR:?run scripts/init_env.py}
       DEMO_PASSWORD_MANAGER: ${DEMO_PASSWORD_MANAGER:?run scripts/init_env.py}
+      DEMO_PASSWORD_ADMIN: ${DEMO_PASSWORD_ADMIN:?run scripts/init_env.py}
+      DEMO_MODE: ${DEMO_MODE:-false}
+      DEMO_CLIENT_SECRET: ${DEMO_CLIENT_SECRET:?run scripts/init_env.py}
     volumes:
       - ./deploy/keycloak/nature30-realm.json:/opt/keycloak/data/import/nature30-realm.json:ro
     networks: [front, data]
@@ -154,6 +157,37 @@ services:
       timeout: 5s
       retries: 10
       start_period: 90s
+    logging: *logging
+
+  # One-shot, idempotent: makes the demo client and the admin account match DEMO_MODE on every start
+  # (a realm import only runs once, so changing DEMO_MODE later must be applied here).
+  keycloak-sync:
+    image: quay.io/keycloak/keycloak:26.8.2
+    restart: "no"
+    mem_limit: 512m
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - |
+        k=/opt/keycloak/bin/kcadm.sh
+        c=/tmp/kcadm.config
+        $$k config credentials --config $$c --server http://keycloak:8080/iam --realm master \
+          --user "$$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$$KC_BOOTSTRAP_ADMIN_PASSWORD" > /dev/null
+        state=false
+        [ "$$DEMO_MODE" = "true" ] && state=true
+        client=$$($$k get clients --config $$c -r nature30 -q clientId=nature30-demo --fields id --format csv --noquotes)
+        user=$$($$k get users --config $$c -r nature30 -q username=admin -q exact=true --fields id --format csv --noquotes)
+        $$k update "clients/$$client" --config $$c -r nature30 -s enabled=$$state
+        $$k update "users/$$user" --config $$c -r nature30 -s enabled=$$state
+        echo "demo client and admin account enabled=$$state"
+    environment:
+      JAVA_OPTS: -Xmx192m
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-nature30-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?run scripts/init_env.py}
+      DEMO_MODE: ${DEMO_MODE:-false}
+    networks: [front]
+    depends_on:
+      keycloak:
+        condition: service_healthy
     logging: *logging
 
   postgres:
@@ -188,10 +222,12 @@ services:
       DEMO_PASSWORD_FINANCE: ${DEMO_PASSWORD_FINANCE}
       DEMO_PASSWORD_HR: ${DEMO_PASSWORD_HR}
       DEMO_PASSWORD_MANAGER: ${DEMO_PASSWORD_MANAGER}
+      DEMO_PASSWORD_ADMIN: ${DEMO_PASSWORD_ADMIN}
+      DEMO_MODE: ${DEMO_MODE:-false}
       <<: *trust-ca
     volumes:
-      - ./scripts/smoke.py:/smoke.py:ro
-    command: ["python", "/smoke.py"]
+      - ./scripts:/scripts:ro
+    command: ["python", "/scripts/smoke.py"]
     networks: [front]
     depends_on:
       web:

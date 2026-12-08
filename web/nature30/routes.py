@@ -1,15 +1,15 @@
 import time
 import hmac
 import re
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from functools import wraps
 
-from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
-from werkzeug.exceptions import BadRequest
+from flask import Blueprint, current_app, flash, g, redirect, render_template, request, session, url_for
+from werkzeug.exceptions import BadRequest, NotFound
 
-from . import api
-from .identity import establish_session, provider
+from . import api, personas
+from .identity import IdentityError, end_persona_session, establish_session, persona_token, provider
 
 bp = Blueprint("web", __name__)
 
@@ -29,6 +29,15 @@ def chf(value):
     return f"{Decimal(value):,.2f}".replace(",", " ") + " CHF"
 
 
+MONTHS_FR = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
+             "septembre", "octobre", "novembre", "décembre")
+
+
+@bp.app_template_filter("month_fr")
+def month_fr(value):
+    return f"{MONTHS_FR[int(value[5:7]) - 1]} {value[:4]}"
+
+
 def projection_summary(result):
     if not result or not result["months"]:
         return None
@@ -46,7 +55,7 @@ def projection_summary(result):
             for index, row in enumerate(months)
         )
 
-    return {
+    summary = {
         "baseline": baseline,
         "projected": projected,
         "delta": projected - baseline,
@@ -57,18 +66,95 @@ def projection_summary(result):
         "baseline_points": points("baseline"),
         "scenario_points": points("scenario"),
     }
+    # Display split of the personnel total: gross salaries (account 301) and employer charges (305).
+    coefficient = Decimal(str(result.get("charges_coefficient") or "1.20"))
+    summary["salaries"] = (summary["nature30"] / coefficient).quantize(Decimal("0.01"))
+    summary["social_charges"] = summary["nature30"] - summary["salaries"]
+    return summary
+
+
+def _end_persona():
+    refresh = session.pop("persona_refresh", None)
+    if refresh and current_app.config["DEMO_MODE"]:
+        end_persona_session(refresh)
+
+
+def _restore_origin():
+    """Leave a simulated account: back to the administrator's own token if it is still valid."""
+    origin = session.pop("origin", None)
+    session.pop("persona", None)
+    _end_persona()
+    if isinstance(origin, dict) and origin.get("expires_at", 0) > time.time():
+        session.rotate()
+        session["access_token"] = origin["access_token"]
+        session["expires_at"] = origin["expires_at"]
+        return True
+    session.clear()
+    return False
 
 
 def authenticated(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
         if not session.get("access_token") or session.get("expires_at", 0) <= time.time():
+            if session.get("origin") and _restore_origin():
+                flash("Le compte simulé a expiré : vous êtes revenu à l'administrateur.")
+                return redirect(url_for("web.roles"))
             session.clear()
             if request.headers.get("HX-Request") == "true":
                 return render_template("_projection_error.html", message="Votre session a expiré. Reconnectez-vous."), 401
             return redirect(url_for("web.login"))
         return view(*args, **kwargs)
     return wrapped
+
+
+def current_user():
+    if "current_user" not in g:
+        g.current_user = None
+        if session.get("access_token") and session.get("expires_at", 0) > time.time():
+            try:
+                g.current_user = api.me()
+            except api.APIError:
+                pass
+    return g.current_user
+
+
+def can(permission):
+    user = current_user()
+    return bool(user) and any(p["key"] == permission for p in user["permissions"])
+
+
+ACTIONS = {
+    "projection:read": "consulter les projections et les effectifs",
+    "reconciliation:publish": "publier des scénarios",
+    "reconciliation:read": "consulter l'historique des publications",
+}
+
+
+def requires(permission):
+    """Friendly refusal in the UI; the API still enforces the permission on every request."""
+    def decorator(view):
+        @wraps(view)
+        def wrapped(*args, **kwargs):
+            user = current_user()
+            if user is not None and not can(permission):
+                roles = " · ".join(r["label"] for r in user["roles"]) or "aucun rôle métier"
+                message = f"Votre rôle ({roles}) ne permet pas de {ACTIONS[permission]}."
+                return render_template("error.html", status=403, message=message), 403
+            return view(*args, **kwargs)
+        return wrapped
+    return decorator
+
+
+@bp.app_context_processor
+def inject_identity():
+    demo = current_app.config["DEMO_MODE"] and bool(session.get("access_token"))
+    available = personas.available() if demo else []
+    simulating = next((p for p in available if p["username"] == session.get("persona")), None)
+    return {
+        "user": current_user(), "can": can, "personas": available, "simulating": simulating,
+        "show_switcher": bool(available) and (can("identity:simulate") or bool(session.get("origin"))),
+    }
 
 
 @bp.app_errorhandler(api.APIError)
@@ -133,6 +219,7 @@ def callback():
 
 @bp.post("/logout")
 def logout():
+    _end_persona()
     session.clear()
     return redirect(url_for("web.login"))
 
@@ -140,6 +227,9 @@ def logout():
 @bp.get("/")
 @authenticated
 def dashboard():
+    if current_user() is not None and not can("projection:read"):
+        flash("Votre compte n'a pas accès aux projections ; voici vos droits.")
+        return redirect(url_for("web.roles"))
     departments = api.departments()
     selected = request.args.get("department_id")
     if selected is not None and (not selected or len(selected) > 128):
@@ -154,8 +244,105 @@ def dashboard():
                            summary=projection_summary(result))
 
 
+@bp.get("/publications")
+@authenticated
+@requires("reconciliation:read")
+def publications():
+    history = api.publications()
+    names, offset = {}, 0
+    while offset is not None and offset < 500:
+        items, offset = api.scenarios(offset)
+        names.update({i["id"]: i.get("name") for i in items if isinstance(i.get("id"), int)})
+    return render_template("publications.html", publications=history, names=names)
+
+
+@bp.get("/roles")
+@authenticated
+def roles():
+    catalog = api.roles_catalog()
+    grants = {role["key"]: {grant["permission"]: grant for grant in role["grants"]} for role in catalog["roles"]}
+    return render_template("roles.html", catalog=catalog, grants=grants)
+
+
+@bp.get("/effectifs")
+@authenticated
+@requires("projection:read")
+def staff():
+    departments = api.departments()
+    selected = request.args.get("department_id")
+    if selected is not None:
+        try:
+            _positive_id(selected)
+        except ValueError:
+            raise BadRequest() from None
+    elif departments:
+        selected = str(departments[0]["id"])
+    data = api.employees(selected) if selected else None
+    limit = (date.today().replace(day=1) + timedelta(days=731)).isoformat()
+    totals = None
+    if data:
+        retiring = [m for t in data["teams"] for m in t["members"] if m.get("retirement_date", "9") <= limit]
+        totals = {"people": sum(t.get("headcount", 0) for t in data["teams"]),
+                  "etp": sum((Decimal(t["etp"]) for t in data["teams"]), Decimal("0")),
+                  "cost": sum((Decimal(t["monthly_cost"]) for t in data["teams"] if "monthly_cost" in t), Decimal("0")),
+                  "retiring_people": len(retiring),
+                  "retiring_cost": sum((Decimal(m["monthly_cost"]) * 12 for m in retiring if "monthly_cost" in m),
+                                       Decimal("0"))}
+    return render_template("staff.html", departments=departments, selected=selected, data=data,
+                           totals=totals, retirement_limit=limit)
+
+
+@bp.post("/demo/switch")
+@authenticated
+def demo_switch():
+    if not current_app.config["DEMO_MODE"]:
+        raise NotFound()
+    username = request.form.get("persona", "")
+    persona = next((p for p in personas.available() if p["username"] == username), None)
+    if persona is None:
+        raise BadRequest()
+    origin = session.get("origin") or {"access_token": session["access_token"],
+                                       "expires_at": session["expires_at"]}
+    # Only an identity that really holds the permission may simulate; checked on the original token.
+    holder = api.me(token=origin["access_token"])
+    if not any(p["key"] == "identity:simulate" for p in holder["permissions"]):
+        raise api.APIError(403, "Seul le compte administrateur de la démo peut simuler un autre compte.")
+    try:
+        token = persona_token(username)
+    except IdentityError:
+        raise api.APIError(502, "Ce compte de démonstration n'est pas disponible pour le moment.") from None
+    _end_persona()
+    session.rotate()
+    session["origin"] = origin
+    session["persona"] = username
+    session["persona_refresh"] = token.get("refresh_token")
+    session["access_token"] = token["access_token"]
+    session["expires_at"] = token["expires_at"]
+    current_app.logger.info("demo_switch admin=%s persona=%s ip=%s", holder["subject"], username, _client_ip())
+    flash(f"Vous voyez maintenant l'application en tant que {persona['name']}.")
+    return redirect(url_for("web.dashboard"))
+
+
+def _client_ip():
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    return (forwarded.split(",")[0].strip() or request.remote_addr or "unknown")[:45]
+
+
+@bp.post("/demo/reset")
+@authenticated
+def demo_reset():
+    if not session.get("origin"):
+        raise BadRequest()
+    current_app.logger.info("demo_reset ip=%s", _client_ip())
+    if _restore_origin():
+        flash("Vous êtes revenu au compte administrateur.")
+        return redirect(url_for("web.roles"))
+    return redirect(url_for("web.login"))
+
+
 @bp.get("/scenarios")
 @authenticated
+@requires("projection:read")
 def scenarios():
     raw_offset = request.args.get("offset", "0")
     if not raw_offset.isascii() or not raw_offset.isdigit() or len(raw_offset) > 7:
@@ -195,7 +382,8 @@ def new_scenario():
             _positive_id(department_id)
         except ValueError:
             raise BadRequest() from None
-    return _creation_form(department_id)
+    prefill = {key: request.args[key][:200] for key in ("kind", "target", "start_date", "name") if key in request.args}
+    return _creation_form(department_id, prefill or None)
 
 
 @bp.post("/scenarios/new")
@@ -347,7 +535,10 @@ def _reconciliation_page(offset):
                 or not isinstance(name, str) or not name.strip() or scenario_id in seen):
             raise api.APIError(502, "La liste des scénarios approuvés est invalide.")
         seen.add(scenario_id)
-        approved.append({"id": scenario_id, "name": name})
+        approved.append({"id": scenario_id, "name": name,
+                         "department_name": item.get("department_name") if isinstance(item.get("department_name"), str) else None,
+                         "target_label": item.get("target_label") if isinstance(item.get("target_label"), str) else None,
+                         "author_name": item.get("author_name") if isinstance(item.get("author_name"), str) else None})
     if len(items) > 100 or (next_offset is not None and
                             (type(next_offset) is not int or next_offset != offset + 100
                              or next_offset > 9999999)):
@@ -383,6 +574,7 @@ def _reconciliation_checked_page(offset, ids):
 
 @bp.get("/reconciliations")
 @authenticated
+@requires("reconciliation:publish")
 def reconciliations():
     if not request.args:
         offset = 0

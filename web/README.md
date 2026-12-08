@@ -13,6 +13,7 @@ métier : il appelle l'API avec le jeton de l'utilisateur et n'en déduit aucune
 | `OIDC_REDIRECT_URI` | `https://<hôte>/auth/callback`, enregistrée exactement dans Keycloak. |
 | `API_BASE_URL` | HTTPS, ou HTTP uniquement vers un nom de service Docker sans point (`http://api:8000`). |
 | `SESSION_DB_PATH` | Fichier SQLite de sessions, dans un répertoire privé inscriptible. |
+| `DEMO_MODE`, `DEMO_CLIENT_SECRET`, `DEMO_PASSWORD_FINANCE/HR/MANAGER` | Démo uniquement (fournis par `compose.demo.yaml`) : active le sélecteur « Voir en tant que » de l'administrateur. Absents ou `DEMO_MODE` différent de `true` : fonction désactivée. |
 
 Toutes les URL OIDC doivent être HTTPS, sans identifiants, requête ni fragment.
 
@@ -31,7 +32,11 @@ Depuis la racine : `pip install -r requirements-test.txt && python -m pytest -q 
 
 ## Fonctionnalités
 
-Connexion OIDC, projections mensuelles et graphique (nature 30 / externe), six types de scénarios avec aperçu
-sur la base courante, soumission et décision avec confirmation, publication Finance (sélection sur une page
-ou base seule). Limites : pas d'aperçu avant enregistrement, sélection de publication limitée à une page ;
-après une erreur incertaine, vérifier la liste avant de réessayer.
+Connexion OIDC, projections mensuelles et graphique (nature 30 dont salaires 301 et charges 305 à titre indicatif /
+externe), effectifs par équipe (recherche, retraites à venir, lien « Créer le scénario »), six types de scénarios
+avec aperçu sur la base courante, soumission et décision avec confirmation, publication Finance (sélection sur
+une page ou base seule), historique des publications, page « Rôles » (mes droits et catalogue). Le menu et les
+boutons suivent les permissions renvoyées par l'API (`/me`) ; l'API reste la seule barrière. En mode démo,
+l'administrateur bascule vers un compte de démonstration avec un vrai jeton de ce compte ; un bandeau l'indique
+et « Revenir à l'administrateur » ferme la session simulée. Limites : pas d'aperçu avant enregistrement, sélection
+de publication limitée à une page ; après une erreur incertaine, vérifier la liste avant de réessayer.

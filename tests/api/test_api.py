@@ -20,9 +20,11 @@ from api.app import create_app
 from api.auth import make_jwks_client
 from api.models import AuditEvent, Base, Baseline, Department, Employee, Scenario, Team
 from api.seed import seed
+from api.roster import DEPARTMENTS, department_cost
 
 ISSUER = "https://keycloak.example/realms/nature30"
 AUDIENCE = "nature30-api"
+FINANCE_COST = department_cost(DEPARTMENTS[0])
 
 
 @pytest.fixture
@@ -61,17 +63,17 @@ def test_seed_and_monthly_baseline(env):
     app, client, token = env
     with app.extensions["db_factory"]() as session:
         assert session.scalar(select(func.count()).select_from(Department)) == 3
-        assert session.scalar(select(func.count()).select_from(Team)) == 9
-        assert session.scalar(select(func.count()).select_from(Employee)) == 57
+        assert session.scalar(select(func.count()).select_from(Team)) == 11
+        assert session.scalar(select(func.count()).select_from(Employee)) == 49
         assert session.scalar(select(func.count()).select_from(Employee).where(Employee.is_manager)) == 3
         assert session.scalar(select(func.count()).select_from(Baseline)) == 72
-        assert session.scalar(select(func.sum(Employee.monthly_cost)).where(Employee.department_id == 1)) == Decimal("141550.00")
+        assert session.scalar(select(func.sum(Employee.monthly_cost)).where(Employee.department_id == 1)) == FINANCE_COST
         with pytest.raises(ValueError):
             seed(session, date(2026, 1, 1))
     response = client.get("/api/v1/projections?department_id=1", headers=token(["manager"]))
     data = response.get_json()
     assert len(data["months"]) == 24
-    assert data["months"][0]["baseline"] == "141550.00"
+    assert Decimal(data["months"][0]["baseline"]) == FINANCE_COST
     assert Decimal(data["months"][0]["delta"]) == 0
     assert data["months"][-1]["month"] == "2027-12"
     assert response.headers["Cache-Control"] == "no-store"
@@ -152,11 +154,11 @@ def test_workflow_preview_no_implicit_publication(env):
 
 @pytest.mark.parametrize(("changes", "expected"), [
     ({"kind": "retirement", "target_type": "employee", "target_id": 101,
-      "start_date": "2026-01-01", "end_date": "2027-12-31", "parameters": {}}, "-6775.00"),
+      "start_date": "2026-01-01", "end_date": "2027-12-31", "parameters": {}}, "-16800.00"),
     ({"kind": "activity_change", "target_type": "employee", "target_id": 101,
-      "start_date": "2026-01-01", "parameters": {"etp": "0.50"}}, "-3387.50"),
+      "start_date": "2026-01-01", "parameters": {"etp": "0.50"}}, "-8400.00"),
     ({"kind": "salary_adjustment", "target_type": "employee", "target_id": 101,
-      "start_date": "2026-01-01", "parameters": {"percent": "10"}}, "677.50"),
+      "start_date": "2026-01-01", "parameters": {"percent": "10"}}, "1680.00"),
     ({"kind": "temporary_staff", "start_date": "2026-01-01",
       "parameters": {"monthly_salary": "1000", "etp": "0.50"}}, "600.00"),
     ({"kind": "external_service", "start_date": "2026-01-01",

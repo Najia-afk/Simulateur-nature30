@@ -4,7 +4,7 @@
 <section class="card error-card">
   <p class="eyebrow">CONFIRMATION</p>
   <h1>{% if action == 'submit' %}Soumettre ce scénario ?{% elif action == 'approve' %}Approuver ce scénario ?{% else %}Refuser ce scénario ?{% endif %}</h1>
-  <p><strong>{{ item.name }}</strong> · scénario n° {{ scenario_id }}. Le service de données vérifiera vos droits et l'état du scénario.</p>
+  <p><strong>{{ item.name }}</strong>{% if item.department_name %} · {{ item.department_name }}{% endif %}. Vos droits et l'état du scénario seront vérifiés à la confirmation.</p>
   {% include "_scenario_details.html" %}
   {% if impact is not none %}<p>Impact total sur {{ months_count }} mois : <strong>{{ impact|chf }}</strong>. Aperçu d'un seul scénario sur la base actuelle, non publié.</p>{% else %}<p>L'impact n'est pas calculé pour un refus. Consultez l'aperçu si les sources sont disponibles.</p>{% endif %}
   {% if reason %}<p><strong>Motif :</strong> {{ reason }}</p>{% endif %}

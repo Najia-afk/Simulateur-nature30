@@ -34,11 +34,22 @@ class Employee(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     department_id: Mapped[int] = mapped_column(ForeignKey("departments.id"), nullable=False)
     team_id: Mapped[int] = mapped_column(ForeignKey("teams.id"), nullable=False)
-    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    matricule: Mapped[str] = mapped_column(String(12), unique=True, index=True, nullable=False)
+    first_name: Mapped[str] = mapped_column(String(60), nullable=False)
+    last_name: Mapped[str] = mapped_column(String(60), nullable=False)
+    birth_date: Mapped[str] = mapped_column(String(10), nullable=False)
+    hire_date: Mapped[str] = mapped_column(String(10), nullable=False)
+    job_title: Mapped[str] = mapped_column(String(100), nullable=False)
     is_manager: Mapped[bool] = mapped_column(default=False, nullable=False)
     etp: Mapped[Decimal] = mapped_column(Numeric(3, 2), nullable=False)
+    annual_salary: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     monthly_cost: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
-    __table_args__ = (CheckConstraint("monthly_cost >= 0"), CheckConstraint("etp > 0 AND etp <= 1"))
+    __table_args__ = (CheckConstraint("monthly_cost >= 0"), CheckConstraint("etp > 0 AND etp <= 1"),
+                      CheckConstraint("annual_salary >= 0", name="ck_employees_annual_salary"))
+
+    @property
+    def name(self):
+        return f"{self.first_name} {self.last_name}"
 
 
 class Baseline(Base):
@@ -69,10 +80,12 @@ class Scenario(Base):
     source_hash: Mapped[str | None] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft")
     author: Mapped[str] = mapped_column(String(255), nullable=False)
+    author_name: Mapped[str | None] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     decided_by: Mapped[str | None] = mapped_column(String(255))
+    decided_by_name: Mapped[str | None] = mapped_column(String(120))
     decision_reason: Mapped[str | None] = mapped_column(String(1000))
     __table_args__ = (CheckConstraint("status IN ('draft', 'submitted', 'approved', 'rejected')"),)
 

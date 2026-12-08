@@ -20,8 +20,10 @@ from api.models import (
     AuditEvent, Baseline, Department, Employee, PublicationState, PublishedProjection, ReconciliationRun, Scenario,
 )
 from api.seed import seed
+from api.roster import DEPARTMENTS, department_cost
 
 ISSUER = "https://keycloak.example/realms/nature30"
+FINANCE_COST = department_cost(DEPARTMENTS[0])
 
 
 @pytest.fixture
@@ -95,8 +97,8 @@ def test_published_comparison_replay_and_restart(env):
     comparison = client.get("/api/v1/projections?department_id=1", headers=token(["manager"])).get_json()
     month = comparison["months"][0]
     assert comparison["publication"]["id"] == second["id"]
-    assert Decimal(month["baseline"]) == Decimal("141550.00")
-    assert Decimal(month["scenario"]) == Decimal("146270.00")
+    assert Decimal(month["baseline"]) == FINANCE_COST
+    assert Decimal(month["scenario"]) == FINANCE_COST + Decimal("4720.00")
     assert Decimal(month["delta"]) == Decimal("4720.00")
     assert Decimal(month["delta_nature30"]) == Decimal("3720.00")
     assert Decimal(month["delta_external"]) == Decimal("1000.00")
@@ -128,7 +130,7 @@ def test_published_comparison_replay_and_restart(env):
                                               Baseline.month == "2026-01")).amount = Decimal("1.00")
         session.get(Department, 1).name = "Nouveau nom"
     assert Decimal(client.get("/api/v1/projections?department_id=1", headers=finance).get_json()[
-        "months"][0]["baseline"]) == Decimal("141550.00")
+        "months"][0]["baseline"]) == FINANCE_COST
     app.extensions["engine"].dispose()
     restarted = create_app(config)
     restarted.extensions["jwks"] = app.extensions["jwks"]
@@ -356,8 +358,17 @@ def test_upgrade_preserves_existing_scenarios():
     with engine.begin() as connection:
         config.attributes["connection"] = connection
         command.upgrade(config, "0001")
-    with app.extensions["db_factory"].begin() as session:
-        seed(session, date(2026, 1, 1))
+        for dept in (1, 2, 3):
+            connection.exec_driver_sql("INSERT INTO departments (id, name) VALUES (?, ?)", (dept, f"D{dept}"))
+            connection.exec_driver_sql("INSERT INTO teams (id, department_id, name) VALUES (?, ?, ?)",
+                                       (dept * 10 + 1, dept, "Equipe"))
+            connection.exec_driver_sql(
+                "INSERT INTO employees (id, department_id, team_id, name, is_manager, etp, monthly_cost) "
+                "VALUES (?, ?, ?, 'Ancien', 1, 1, 5000)", (dept * 100 + 1, dept, dept * 10 + 1))
+            for offset in range(24):
+                connection.exec_driver_sql(
+                    "INSERT INTO baseline (department_id, month, amount) VALUES (?, ?, 5000)",
+                    (dept, f"{2026 + offset // 12}-{offset % 12 + 1:02}"))
     with engine.begin() as connection:
         connection.exec_driver_sql(
             "INSERT INTO scenarios (id,department_id,name,reason,kind,start_date,end_date,"

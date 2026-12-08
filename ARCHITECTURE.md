@@ -19,11 +19,11 @@ Navigateur ──HTTPS──► Caddy ──► Keycloak (/iam)
 
 | Composant | Image | Rôle |
 |---|---|---|
-| Caddy 2.11 | `caddy:2.11-alpine` | Seul point d'entrée, TLS automatique, route `/iam` vers Keycloak et le reste vers le front, bloque la console d'administration Keycloak hors `ADMIN_ALLOWED_IPS` |
+| Caddy 2.11 | `caddy:2.11-alpine` | Seul point d'entrée, TLS automatique, route `/iam` vers Keycloak et le reste vers le front ; ferme aux IP publiques la console d'administration Keycloak (`ADMIN_ALLOWED_IPS`) et le endpoint `/token` (appelé seulement par nos services) |
 | Front | Alpine / Python 3.15 | Sessions côté serveur (SQLite), formulaires, graphique SVG, appels API avec le jeton de l'utilisateur |
 | API | Alpine / Python 3.15 | Vérifie chaque jeton (signature, issuer, audience, expiration), rôles et département ; calculs, workflow, publication, audit |
 | PostgreSQL 19 | `postgres:19-alpine` | Deux bases et deux rôles distincts : `app` (API) et `keycloak` |
-| Keycloak 26.8 | image officielle | OIDC ; realm importé au premier démarrage |
+| Keycloak 26.8 | image officielle | OIDC ; realm importé au premier démarrage ; le service `keycloak-sync` (one-shot, idempotent) active ou désactive à chaque démarrage le client de démo et le compte `admin` selon `DEMO_MODE` |
 
 Réseaux Docker : `front` (Caddy, front, API, Keycloak) et `data` (API, PostgreSQL, Keycloak, `init`), ce
 dernier **interne** (sans accès sortant). Les services ne publient aucun port ; Caddy publie 80, 443 (TCP) et
@@ -36,9 +36,10 @@ sont ouverts par Terraform.
 
 | Rôle Keycloak | Droits |
 |---|---|
-| `manager` (+ `department_id`) | Lit son département ; crée et soumet ses scénarios |
-| `hr` | Lecture globale |
-| `finance` | Lecture globale ; approuve/refuse (jamais son propre scénario) ; publie |
+| `manager` (+ `department_id`) | Lit son département et ses salaires ; crée et soumet ses scénarios |
+| `hr` | Lecture globale, salaires compris, historique des publications |
+| `finance` | Lecture globale, salaires compris ; approuve/refuse (jamais son propre scénario) ; publie |
+| `admin` (démo) | Aucun accès métier ; simule un compte de démonstration si `DEMO_MODE=true` |
 
 Classification opérationnelle : référentiels de démo, projections internes, données individuelles RH
 (confidentielles par conception), secrets techniques. Les salaires de la démo sont fictifs.
@@ -48,11 +49,23 @@ Classification opérationnelle : référentiels de démo, projections internes, 
 - OIDC code + PKCE S256 ; jetons RS256 ; aucun mode de contournement ; accès refusé si Keycloak est injoignable.
 - Cookie `__Host-` Secure/HttpOnly/SameSite, CSRF sur tout formulaire, CSP stricte, HSTS, `no-store`.
 - Jeton d'accès conservé côté serveur uniquement ; session ≤ 30 min ; jeton de 15 min.
-- Rôles contrôlés par l'API à chaque requête ; erreurs internes sans détail ni donnée ; corps limités en taille.
+- Rôles contrôlés par l'API à chaque requête à partir d'un catalogue de permissions unique ; erreurs internes sans détail ni donnée ; corps limités en taille.
 - Audit métier transactionnel (création, soumission, décision, publication) avec identifiant de corrélation.
 - Front et API non privilégiés (UID 10001), sans socket de contrôle Gunicorn ; journaux plafonnés (3 × 10 Mo).
 - Secrets : `.env` seul ; PostgreSQL ne crée les rôles qu'à l'initialisation ; realm sans secret en clair dans Git
   (placeholders résolus par Keycloak depuis l'environnement).
+
+### Simulation de compte (démo)
+
+L'administrateur peut basculer vers un compte de démonstration. Le front obtient un **vrai jeton** de ce compte
+(client Keycloak dédié `nature30-demo`, password grant) : l'API applique donc exactement les droits du compte
+simulé. Garde-fous : la permission `identity:simulate` est vérifiée par l'API sur le jeton d'origine ; le jeton
+simulé dure 10 minutes et sa session Keycloak est fermée au retour, au logout et à l'expiration ; chaque bascule
+est journalisée (identifiant de l'admin, compte simulé, IP) ; `DEMO_MODE=false` désactive la fonction côté front
+**et** côté Keycloak (client et compte `admin`, via `keycloak-sync`) ; les mots de passe de démo ne sont injectés
+dans le conteneur web que par `compose.demo.yaml` ; le endpoint `/token` est fermé aux IP publiques. Limites : les
+actions du compte simulé sont auditées sous l'identité de ce compte (pas de claim d'acteur) ; l'admin n'a pas de
+second facteur ; à ne pas activer avec des données réelles.
 
 Non implémenté : audit des lectures et refus, stockage d'audit en ajout seul, journaux JSON structurés,
 cache, déconnexion SSO, révocation immédiate des droits, sauvegarde automatique.
@@ -80,7 +93,7 @@ Principes de la nLIPAD (art. 35) et correspondance dans l'application :
 | Principe | État dans la démo |
 |---|---|
 | Licéité, bonne foi | Non applicable : données fictives, aucune base légale inventée |
-| Proportionnalité, minimisation | Accès par rôle et département ; l'interface n'affiche pas de détail par personne |
+| Proportionnalité, minimisation | Accès par rôle et département ; salaires limités à RH, Finance et au responsable du département |
 | Finalité déterminée | Pilotage budgétaire des charges de personnel (documenté ici et dans `SPECIFICATIONS.md`) |
 | Exactitude | Contrôles de cohérence de l'horizon et des sources à la création, à l'approbation et à la publication |
 | Destruction ou anonymisation | **Non implémentée** : aucune durée de conservation ni purge (à définir pour un usage réel) |

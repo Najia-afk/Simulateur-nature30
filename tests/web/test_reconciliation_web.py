@@ -69,7 +69,7 @@ def test_selection_confirmation_then_publication_and_replay_protection(flow):
     fields = [("offset", "0"), ("mode", "scenarios"), ("scenario_id", "1")]
     confirm = post(client, "/reconciliations/prepare", token, fields)
     assert confirm.status_code == 200 and not calls
-    assert b"Projet &lt;A&gt;" in confirm.data and "n° 1" in confirm.get_data(as_text=True)
+    assert b"Projet &lt;A&gt;" in confirm.data and "n° 1" not in confirm.get_data(as_text=True)
     assert "remplace le jeu publié" in confirm.get_data(as_text=True)
     result = post(client, "/reconciliations/confirm", token, fields + [("confirm", "yes")])
     assert result.status_code == 200 and b"Version 7" in result.data

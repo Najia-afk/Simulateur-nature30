@@ -17,6 +17,7 @@ HOST = os.environ["PUBLIC_HOST"]
 ORIGIN = "https://" + HOST
 START = os.environ.get("DEMO_START", "2027-01")
 WORKFLOW = os.environ.get("SMOKE_WORKFLOW") == "1"
+DEMO = os.environ.get("DEMO_MODE") == "true"
 USERS = {
     "finance": os.environ["DEMO_PASSWORD_FINANCE"],
     "hr": os.environ["DEMO_PASSWORD_HR"],
@@ -24,6 +25,8 @@ USERS = {
     "manager-rh": os.environ["DEMO_PASSWORD_MANAGER"],
     "manager-it": os.environ["DEMO_PASSWORD_MANAGER"],
 }
+if DEMO:
+    USERS["admin"] = os.environ["DEMO_PASSWORD_ADMIN"]
 failures = []
 
 
@@ -105,61 +108,113 @@ def user_checks():
     sessions = {}
     for name in USERS:
         s, r = session_for(name)
-        ok = r is not None and r.status_code == 200 and urlparse(r.url).path == "/" and "Helvetia Horizon" in r.text
+        landing = "/roles" if name == "admin" else "/"
+        ok = r is not None and r.status_code == 200 and urlparse(r.url).path == landing and "Helvetia Horizon" in r.text
         check(ok, f"login as {name}")
         if ok:
             sessions[name] = s
     if "manager-finance" in sessions:
         s = sessions["manager-finance"]
-        check(s.get(ORIGIN + "/?department_id=1", timeout=20).status_code == 200, "manager sees own department")
+        home = s.get(ORIGIN + "/?department_id=1", timeout=20)
+        check(home.status_code == 200, "manager sees own department")
+        check('href="/reconciliations"' not in home.text and "Isabelle Rochat" in home.text,
+              "manager menu hides Publication and shows the person's name")
         check(s.get(ORIGIN + "/?department_id=2", timeout=20).status_code == 403, "manager denied another department")
         check(s.get(ORIGIN + "/scenarios", timeout=20).status_code == 200, "manager lists scenarios")
-        r = s.get(ORIGIN + "/reconciliations", timeout=20)
-        check(r.status_code == 200 or r.status_code == 403, "manager reconciliation page does not crash")
+        check(s.get(ORIGIN + "/reconciliations", timeout=20).status_code == 403, "manager cannot open Publication")
+        staff = s.get(ORIGIN + "/effectifs", timeout=20)
+        check(staff.status_code == 200 and "N30-0101" in staff.text and "Salaire annuel" in staff.text,
+              "manager sees the roster with pay of the own department")
+        check(s.get(ORIGIN + "/effectifs?department_id=2", timeout=20).status_code == 403,
+              "manager denied another department roster")
+        roles = s.get(ORIGIN + "/roles", timeout=20)
+        check(roles.status_code == 200 and "Responsable de département" in roles.text, "roles page renders")
+        forged = s.post(ORIGIN + "/demo/switch", data={"csrf_token": csrf_of(roles), "persona": "finance"}, timeout=20)
+        check(forged.status_code in (403, 404, 400), f"non-admin cannot switch accounts (HTTP {forged.status_code})")
     if "hr" in sessions:
         r = sessions["hr"].get(ORIGIN + "/?department_id=3", timeout=20)
         check(r.status_code == 200, "HR reads any department")
+        staff = sessions["hr"].get(ORIGIN + "/effectifs?department_id=2", timeout=20)
+        check(staff.status_code == 200 and "N30-0201" in staff.text and "Salaire annuel" in staff.text,
+              "HR sees the RH roster with salaries")
+        history = sessions["hr"].get(ORIGIN + "/publications", timeout=20)
+        check(history.status_code == 200 and "Historique des publications" in history.text,
+              "HR reads the publication history")
     if "finance" in sessions:
         s = sessions["finance"]
         check(s.get(ORIGIN + "/?department_id=2", timeout=20).status_code == 200, "finance reads any department")
         check(s.get(ORIGIN + "/reconciliations", timeout=20).status_code == 200, "finance opens reconciliation")
+    if "admin" in sessions:
+        admin_checks(sessions["admin"])
     return sessions
+
+
+def csrf_of(response):
+    form = next((f for f in forms(response) if "csrf_token" in f["inputs"]), None)
+    return form["inputs"]["csrf_token"] if form else ""
+
+
+def admin_checks(s):
+    page = s.get(ORIGIN + "/roles", timeout=20)
+    check("Voir en tant que" in page.text and "Administrateur de la démo" in page.text, "admin sees the account switcher")
+    check(s.get(ORIGIN + "/scenarios", timeout=20).status_code == 403, "admin has no access to business data")
+    switch = form_for(page, "/demo/switch")
+    r = s.post(ORIGIN + "/demo/switch", data=dict(switch["inputs"], persona="manager-finance"), timeout=30)
+    check(r.status_code == 200 and "Mode démo" in r.text and "Isabelle Rochat" in r.text,
+          f"admin switches to the Finance manager (HTTP {r.status_code})")
+    check(s.get(ORIGIN + "/reconciliations", timeout=20).status_code == 403, "simulated manager is refused Publication")
+    check(s.get(ORIGIN + "/?department_id=1", timeout=20).status_code == 200, "simulated manager reads own department")
+    r = s.post(ORIGIN + "/demo/switch", data={"csrf_token": csrf_of(r), "persona": "finance"}, timeout=30)
+    check(r.status_code == 200 and "Sébastien Corboz" in r.text, "switch directly to another account")
+    check(s.get(ORIGIN + "/reconciliations", timeout=20).status_code == 200, "simulated Finance may publish")
+    r = s.post(ORIGIN + "/demo/reset", data={"csrf_token": csrf_of(r)}, timeout=30)
+    check(r.status_code == 200 and "Mode démo" not in r.text and "Admin" in r.text, "admin returns to own account")
+
+
+def create_scenario(s, department_id, **fields):
+    r = s.get(ORIGIN + f"/scenarios/new?department_id={department_id}", timeout=20)
+    form = form_for(r, "/scenarios/new")
+    r = s.post(ORIGIN + "/scenarios/new", data=dict(form["inputs"], department_id=str(department_id), **fields),
+               allow_redirects=False, timeout=20)
+    match = re.search(r"/scenarios/(\d+)/preview", r.headers.get("Location", ""))
+    return (match.group(1) if match else None), r
+
+
+def submit_scenario(s, sid):
+    form = form_for(s.get(ORIGIN + "/scenarios", timeout=20), f"/scenarios/{sid}/submit")
+    return s.post(ORIGIN + f"/scenarios/{sid}/submit", data=dict(form["inputs"], confirm="yes"), timeout=20)
+
+
+def decide_scenario(s, sid, decision, reason):
+    form = form_for(s.get(ORIGIN + "/scenarios", timeout=20), f"/scenarios/{sid}/decision")
+    return s.post(ORIGIN + f"/scenarios/{sid}/decision",
+                  data=dict(form["inputs"], decision=decision, reason=reason, confirm="yes"), timeout=20)
+
+
+def publish_scenarios(s, ids):
+    form = form_for(s.get(ORIGIN + "/reconciliations", timeout=20), "/reconciliations/prepare")
+    data = dict(form["inputs"], mode="scenarios" if ids else "base", scenario_id=list(ids))
+    r = s.post(ORIGIN + "/reconciliations/prepare", data=data, timeout=20)
+    if r.status_code != 200:
+        return r
+    form = form_for(r, "/reconciliations/confirm")
+    return s.post(ORIGIN + "/reconciliations/confirm", data=dict(form["inputs"], **data, confirm="yes"), timeout=30)
 
 
 def workflow(sessions):
     manager, finance = sessions["manager-finance"], sessions["finance"]
-    r = manager.get(ORIGIN + "/scenarios/new?department_id=1", timeout=20)
-    form = form_for(r, "/scenarios/new")
-    data = dict(form["inputs"], department_id="1", kind="recruitment", target="team:11",
-                name="Test de bout en bout", reason="Vérification automatique",
-                start_date=START + "-10", end_date=START + "-28", monthly_salary="5000.00", etp="1.00")
-    r = manager.post(ORIGIN + "/scenarios/new", data=data, allow_redirects=False, timeout=20)
-    match = re.search(r"/scenarios/(\d+)/preview", r.headers.get("Location", ""))
-    check(r.status_code == 302 and match is not None, f"manager creates a draft scenario (HTTP {r.status_code})")
-    if not match:
+    sid, r = create_scenario(manager, 1, kind="recruitment", target="team:11", name="Test de bout en bout",
+                             reason="Vérification automatique", start_date=START + "-10",
+                             end_date=START + "-28", monthly_salary="5000.00", etp="1.00")
+    check(r.status_code == 302 and sid is not None, f"manager creates a draft scenario (HTTP {r.status_code})")
+    if not sid:
         print(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", r.text))[:400])
         return
-    sid = match.group(1)
     r = manager.get(ORIGIN + f"/scenarios/{sid}/preview?department_id=1", timeout=20)
     check(r.status_code == 200, "draft preview renders")
-    r = manager.get(ORIGIN + "/scenarios", timeout=20)
-    form = form_for(r, f"/scenarios/{sid}/submit")
-    r = manager.post(ORIGIN + f"/scenarios/{sid}/submit", data=dict(form["inputs"], confirm="yes"), timeout=20)
-    check(r.status_code == 200, "manager submits the scenario")
-    r = finance.get(ORIGIN + "/scenarios", timeout=20)
-    form = form_for(r, f"/scenarios/{sid}/decision")
-    r = finance.post(ORIGIN + f"/scenarios/{sid}/decision",
-                     data=dict(form["inputs"], decision="approve", reason="OK", confirm="yes"), timeout=20)
-    check(r.status_code == 200, "finance approves the scenario")
-    r = finance.get(ORIGIN + "/reconciliations", timeout=20)
-    form = form_for(r, "/reconciliations/prepare")
-    r = finance.post(ORIGIN + "/reconciliations/prepare",
-                     data=dict(form["inputs"], mode="scenarios", scenario_id=sid), timeout=20)
-    check(r.status_code == 200, "finance prepares the publication")
-    form = form_for(r, "/reconciliations/confirm")
-    r = finance.post(ORIGIN + "/reconciliations/confirm",
-                     data=dict(form["inputs"], mode="scenarios", scenario_id=sid, confirm="yes"), timeout=30)
-    check(r.status_code == 200, "finance publishes the projection")
+    check(submit_scenario(manager, sid).status_code == 200, "manager submits the scenario")
+    check(decide_scenario(finance, sid, "approve", "OK").status_code == 200, "finance approves the scenario")
+    check(publish_scenarios(finance, [sid]).status_code == 200, "finance publishes the projection")
     r = finance.get(ORIGIN + "/?department_id=1", timeout=20)
     check(r.status_code == 200, "dashboard renders the published projection")
 

@@ -1,3 +1,4 @@
+import logging
 import os
 from urllib.parse import urlparse
 
@@ -22,6 +23,7 @@ def _url(value, name, internal_http=False):
 
 def create_app(config=None):
     app = Flask(__name__)
+    app.logger.setLevel(logging.INFO)
     config = config or {}
     app.config.from_mapping(
         SECRET_KEY=os.environ.get("WEB_SECRET_KEY"),
@@ -31,6 +33,9 @@ def create_app(config=None):
         OIDC_REDIRECT_URI=os.environ.get("OIDC_REDIRECT_URI"),
         API_BASE_URL=os.environ.get("API_BASE_URL"),
         SESSION_DB_PATH=os.environ.get("SESSION_DB_PATH"),
+        DEMO_MODE=os.environ.get("DEMO_MODE", "").strip().lower() == "true",
+        DEMO_CLIENT_ID="nature30-demo",
+        DEMO_CLIENT_SECRET=os.environ.get("DEMO_CLIENT_SECRET"),
         SESSION_COOKIE_NAME="__Host-nature30",
         SESSION_COOKIE_SECURE=True,
         SESSION_COOKIE_HTTPONLY=True,
@@ -43,6 +48,8 @@ def create_app(config=None):
     for key in ("SECRET_KEY", "OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_REDIRECT_URI", "API_BASE_URL", "SESSION_DB_PATH"):
         if not app.config.get(key):
             raise ValueError(f"Configuration obligatoire manquante : {key}")
+    if app.config["DEMO_MODE"] and not app.config.get("DEMO_CLIENT_SECRET"):
+        raise ValueError("DEMO_MODE exige DEMO_CLIENT_SECRET")
     if len(app.config["SECRET_KEY"].encode()) < 32:
         raise ValueError("WEB_SECRET_KEY doit contenir au moins 32 octets")
     for key in ("OIDC_ISSUER", "OIDC_REDIRECT_URI", "API_BASE_URL"):

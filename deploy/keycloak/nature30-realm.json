@@ -19,7 +19,8 @@
     "realm": [
       { "name": "finance", "description": "Direction financière : décide et publie" },
       { "name": "hr", "description": "Ressources humaines : lecture globale" },
-      { "name": "manager", "description": "Responsable de département" }
+      { "name": "manager", "description": "Responsable de département" },
+      { "name": "admin", "description": "Administrateur de la démo : simule les comptes, aucun accès métier" }
     ]
   },
   "clients": [
@@ -65,13 +66,63 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "nature30-demo",
+      "name": "Nature 30 - bascule de comptes de demonstration",
+      "enabled": "${DEMO_MODE}",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${DEMO_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "attributes": { "access.token.lifespan": "600" },
+      "redirectUris": [],
+      "webOrigins": [],
+      "protocolMappers": [
+        {
+          "name": "api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "nature30-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "department",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "department_id",
+            "claim.name": "department_id",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
     }
   ],
   "users": [
     {
-      "username": "finance",
-      "firstName": "Finance",
+      "username": "admin",
+      "firstName": "Admin",
       "lastName": "Démo",
+      "email": "admin@nature30.invalid",
+      "emailVerified": true,
+      "enabled": true,
+      "realmRoles": ["admin"],
+      "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD_ADMIN}", "temporary": false }]
+    },
+    {
+      "username": "finance",
+      "firstName": "Sébastien",
+      "lastName": "Corboz",
       "email": "finance@nature30.invalid",
       "emailVerified": true,
       "enabled": true,
@@ -80,8 +131,8 @@
     },
     {
       "username": "hr",
-      "firstName": "RH",
-      "lastName": "Démo",
+      "firstName": "Stéphane",
+      "lastName": "Rapin",
       "email": "hr@nature30.invalid",
       "emailVerified": true,
       "enabled": true,
@@ -90,8 +141,8 @@
     },
     {
       "username": "manager-finance",
-      "firstName": "Responsable Finance",
-      "lastName": "Démo",
+      "firstName": "Isabelle",
+      "lastName": "Rochat",
       "email": "manager-finance@nature30.invalid",
       "emailVerified": true,
       "enabled": true,
@@ -101,8 +152,8 @@
     },
     {
       "username": "manager-rh",
-      "firstName": "Responsable RH",
-      "lastName": "Démo",
+      "firstName": "Valérie",
+      "lastName": "Girardet",
       "email": "manager-rh@nature30.invalid",
       "emailVerified": true,
       "enabled": true,
@@ -112,8 +163,8 @@
     },
     {
       "username": "manager-it",
-      "firstName": "Responsable IT",
-      "lastName": "Démo",
+      "firstName": "Philippe",
+      "lastName": "Gindroz",
       "email": "manager-it@nature30.invalid",
       "emailVerified": true,
       "enabled": true,

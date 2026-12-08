@@ -15,16 +15,34 @@
     <a class="brand" href="{{ url_for('web.dashboard') }}"><span class="brand-mark">N<span>30</span></span><span>nature<span class="brand-number">30</span><small>Helvetia Horizon</small></span></a>
     {% if session.get('access_token') %}
     <nav aria-label="Navigation principale">
-      <a href="{{ url_for('web.dashboard') }}"{% if request.endpoint == 'web.dashboard' %} aria-current="page"{% endif %}>Vue d'ensemble</a>
+      {% if can('projection:read') %}<a href="{{ url_for('web.dashboard') }}"{% if request.endpoint == 'web.dashboard' %} aria-current="page"{% endif %}>Vue d'ensemble</a>
       <a href="{{ url_for('web.scenarios') }}"{% if request.endpoint in ['web.scenarios', 'web.new_scenario', 'web.preview_scenario'] %} aria-current="page"{% endif %}>Scénarios</a>
-      <a href="{{ url_for('web.reconciliations') }}"{% if request.endpoint in ['web.reconciliations', 'web.prepare_reconciliation', 'web.confirm_reconciliation'] %} aria-current="page"{% endif %}>Publication</a>
+      <a href="{{ url_for('web.staff') }}"{% if request.endpoint == 'web.staff' %} aria-current="page"{% endif %}>Effectifs</a>{% endif %}
+      {% if can('reconciliation:publish') %}<a href="{{ url_for('web.reconciliations') }}"{% if request.endpoint in ['web.reconciliations', 'web.prepare_reconciliation', 'web.confirm_reconciliation'] %} aria-current="page"{% endif %}>Publication</a>{% endif %}
+      {% if can('reconciliation:read') %}<a href="{{ url_for('web.publications') }}"{% if request.endpoint == 'web.publications' %} aria-current="page"{% endif %}>Historique</a>{% endif %}
+      <a href="{{ url_for('web.roles') }}"{% if request.endpoint == 'web.roles' %} aria-current="page"{% endif %}>Rôles</a>
     </nav>
-    <form method="post" action="{{ url_for('web.logout') }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="button button-outline" type="submit">Déconnexion</button>
-    </form>
+    <div class="account">
+      {% if user %}<a class="whoami" href="{{ url_for('web.roles') }}" title="Voir mes droits"><strong>{{ user.name or user.username or 'Compte' }}</strong><small>{% if user.roles %}{{ user.roles|map(attribute='label')|join(' · ') }}{% else %}Aucun rôle métier{% endif %}{% if user.department %} · {{ user.department.name }}{% endif %}</small></a>{% endif %}
+      {% if show_switcher %}
+      <form method="post" action="{{ url_for('web.demo_switch') }}" class="switcher">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="persona" class="visually-hidden">Voir en tant que</label>
+        <select id="persona" name="persona" required><option value="">Voir en tant que…</option>{% for persona in personas %}<option value="{{ persona.username }}" {% if persona.username == simulating %}selected{% endif %}>{{ persona.name }} · {{ persona.role }}</option>{% endfor %}</select>
+        <button class="button button-outline" type="submit">Basculer</button>
+      </form>
+      {% endif %}
+      <form method="post" action="{{ url_for('web.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button button-outline" type="submit">Déconnexion</button>
+      </form>
+    </div>
     {% endif %}
   </header>
+  {% if simulating %}
+  <div class="sim-banner" role="status"><span>Mode démo : vous voyez l'application en tant que <strong>{{ simulating.name }}</strong> ({{ simulating.role }}). Les droits appliqués sont ceux de ce compte.</span>
+    <form method="post" action="{{ url_for('web.demo_reset') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-outline" type="submit">Revenir à l'administrateur</button></form></div>
+  {% endif %}
   <main id="contenu" class="page">{% with messages = get_flashed_messages() %}{% for message in messages %}<p class="flash" role="status">{{ message }}</p>{% endfor %}{% endwith %}{% block content %}{% endblock %}</main>
   <footer><span>Nature 30 · Helvetia Horizon</span><span>Données fictives · Référentiel inspiré du MCH2 · CHF</span></footer>
 </body>

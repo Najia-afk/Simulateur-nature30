@@ -1,0 +1,11 @@
+# Demo-only: gives the web service what the admin's "Voir en tant que" switcher needs
+# (the demo accounts' passwords and the dedicated Keycloak client secret).
+# Included in COMPOSE_FILE by `scripts/init_env.py --demo`; leave it out for a real deployment.
+services:
+  web:
+    environment:
+      DEMO_MODE: ${DEMO_MODE:-false}
+      DEMO_CLIENT_SECRET: ${DEMO_CLIENT_SECRET:?run scripts/init_env.py}
+      DEMO_PASSWORD_FINANCE: ${DEMO_PASSWORD_FINANCE:?run scripts/init_env.py}
+      DEMO_PASSWORD_HR: ${DEMO_PASSWORD_HR:?run scripts/init_env.py}
+      DEMO_PASSWORD_MANAGER: ${DEMO_PASSWORD_MANAGER:?run scripts/init_env.py}

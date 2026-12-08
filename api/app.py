@@ -10,26 +10,54 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 from werkzeug.exceptions import HTTPException
 
-from .auth import can_manage, can_read, make_jwks_client, require_identity, validate_oidc_config
+from .auth import (
+    can_manage, can_read, can_submit, make_jwks_client, require_identity, scope, validate_oidc_config,
+)
 from .database import database_url
 from .models import (
     AuditEvent, Baseline, Department, Employee, PublicationState, PublishedProjection,
     ReconciliationRun, ReconciliationScenario, Scenario, Team, utcnow,
 )
+from .permissions import INVARIANTS, PERMISSIONS, ROLES, scope_label
 from .reconciliation import ReconciliationError, publish, scenario_source_hash, valid_horizon
+from .roster import CHARGES
 from .seed import seed
 from .simulation import build_impacts, projection_period
 
+RETIREMENT_AGE = 65
 
-def serialize(s):
+
+def retirement_date(birth):
+    """Day after the end of the month of the 65th birthday (AVS reference age)."""
+    born = date.fromisoformat(birth)
+    month = born.year * 12 + born.month - 1 + RETIREMENT_AGE * 12 + 1
+    return date(month // 12, month % 12 + 1, 1)
+
+
+def age_on(birth, today):
+    born = date.fromisoformat(birth)
+    return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+
+
+def serialize(s, db):
+    department = db.get(Department, s.department_id)
+    if s.target_type == "team":
+        target = db.get(Team, s.target_id)
+        label = f"Équipe {target.name}" if target else None
+    else:
+        target = db.get(Employee, s.target_id)
+        label = f"{target.name} ({target.matricule})" if target else None
     return {
-        "id": s.id, "department_id": s.department_id, "name": s.name, "reason": s.reason,
-        "kind": s.kind, "target_type": s.target_type, "target_id": s.target_id,
+        "id": s.id, "department_id": s.department_id, "department_name": department.name if department else None,
+        "name": s.name, "reason": s.reason,
+        "kind": s.kind, "target_type": s.target_type, "target_id": s.target_id, "target_label": label,
         "start_date": s.start_date, "end_date": s.end_date, "parameters": s.parameters,
-        "status": s.status, "author": s.author, "created_at": s.created_at.isoformat(),
+        "status": s.status, "author": s.author, "author_name": s.author_name,
+        "created_at": s.created_at.isoformat(),
         "submitted_at": s.submitted_at.isoformat() if s.submitted_at else None,
         "decided_at": s.decided_at.isoformat() if s.decided_at else None,
-        "decided_by": s.decided_by, "decision_reason": s.decision_reason,
+        "decided_by": s.decided_by, "decided_by_name": s.decided_by_name,
+        "decision_reason": s.decision_reason,
     }
 
 
@@ -119,10 +147,11 @@ def create_app(config=None):
     @app.get("/api/v1/departments")
     @require_identity
     def departments():
-        if not ({"hr", "finance"} & g.roles) and not ("manager" in g.roles and g.department_id):
+        granted = scope("projection:read")
+        if granted is None:
             return error("forbidden", 403)
         query = select(Department).order_by(Department.id)
-        if not ({"hr", "finance"} & g.roles):
+        if granted != "all":
             query = query.where(Department.id == g.department_id)
         return jsonify(departments=[{"id": d.id, "name": d.name} for d in g.db.scalars(query)])
 
@@ -200,12 +229,12 @@ def create_app(config=None):
         publication = ({"id": run.id, "version": run.version, "created_at": run.created_at.isoformat()}
                        if run else None)
         return jsonify(department={"id": department.id, "name": department_name},
-                       months=months, publication=publication)
+                       months=months, publication=publication, charges_coefficient=str(CHARGES))
 
     @app.post("/api/v1/reconciliations")
     @require_identity
     def reconcile():
-        if "finance" not in g.roles:
+        if scope("reconciliation:publish") is None:
             return error("forbidden", 403)
         payload = request.get_json(silent=True)
         if not isinstance(payload, dict) or set(payload) != {"scenario_ids"}:
@@ -231,7 +260,7 @@ def create_app(config=None):
     @app.get("/api/v1/reconciliations/<int:run_id>")
     @require_identity
     def reconciliation(run_id):
-        if not ({"finance", "hr"} & g.roles):
+        if scope("reconciliation:read") is None:
             return error("forbidden", 403)
         if not 0 < run_id <= 2147483647:
             return error("not found", 404)
@@ -252,7 +281,7 @@ def create_app(config=None):
     @app.get("/api/v1/reconciliations")
     @require_identity
     def reconciliation_history():
-        if not ({"finance", "hr"} & g.roles):
+        if scope("reconciliation:read") is None:
             return error("forbidden", 403)
         limit = positive_id(request.args.get("limit", "100"))
         raw_offset = request.args.get("offset", "0")
@@ -286,17 +315,87 @@ def create_app(config=None):
             first, last = projection_period(baseline)
         except ValueError:
             return error("projection horizon unavailable", 409)
+        today = utcnow().date()
         return jsonify(teams=[{"id": t.id, "name": t.name} for t in teams],
-                       employees=[{"id": e.id, "name": e.name, "team_id": e.team_id} for e in employees],
+                       employees=[{"id": e.id, "name": e.name, "team_id": e.team_id,
+                                   "matricule": e.matricule, "job_title": e.job_title,
+                                   "etp": str(e.etp), "age": age_on(e.birth_date, today),
+                                   "retirement_date": retirement_date(e.birth_date).isoformat()}
+                                  for e in employees],
                        horizon={"start": first.isoformat(), "end": last.isoformat()})
+
+    @app.get("/api/v1/me")
+    @require_identity
+    def me():
+        department = g.db.get(Department, g.department_id) if g.department_id else None
+        permissions = []
+        for key, label in PERMISSIONS.items():
+            granted = scope(key)
+            if granted:
+                permissions.append({"key": key, "label": label, "scope": granted,
+                                    "scope_label": scope_label(key, granted)})
+        known = [role for role in ROLES if role in g.roles]
+        return jsonify(
+            subject=g.subject, username=g.username, name=g.display_name,
+            roles=[{"key": role, "label": ROLES[role]["label"]} for role in known],
+            department={"id": department.id, "name": department.name} if department else None,
+            permissions=permissions)
+
+    @app.get("/api/v1/roles")
+    @require_identity
+    def roles_catalog():
+        return jsonify(
+            permissions=[{"key": key, "label": label} for key, label in PERMISSIONS.items()],
+            roles=[{"key": key, "label": role["label"],
+                    "grants": [{"permission": permission, "scope": granted,
+                                "scope_label": scope_label(permission, granted)}
+                               for permission, granted in role["grants"].items()]}
+                   for key, role in ROLES.items()],
+            rules=list(INVARIANTS))
+
+    @app.get("/api/v1/employees")
+    @require_identity
+    def employees():
+        department_id = positive_id(request.args.get("department_id"))
+        if department_id is None:
+            return error("invalid department_id", 400)
+        if not can_read(department_id):
+            return error("forbidden", 403)
+        department = g.db.get(Department, department_id)
+        if not department:
+            return error("not found", 404)
+        with_pay = scope("salary:read") is not None
+        today = utcnow().date()
+        teams = g.db.scalars(select(Team).where(Team.department_id == department_id).order_by(Team.id)).all()
+        rows = g.db.scalars(select(Employee).where(
+            Employee.department_id == department_id).order_by(Employee.id)).all()
+        result = []
+        for team in teams:
+            members = []
+            for e in (e for e in rows if e.team_id == team.id):
+                item = {"id": e.id, "matricule": e.matricule, "first_name": e.first_name,
+                        "last_name": e.last_name, "job_title": e.job_title, "is_manager": e.is_manager,
+                        "etp": str(e.etp), "age": age_on(e.birth_date, today), "hire_date": e.hire_date,
+                        "retirement_date": retirement_date(e.birth_date).isoformat()}
+                if with_pay:
+                    item.update(annual_salary=str(e.annual_salary), monthly_cost=str(e.monthly_cost))
+                members.append(item)
+            entry = {"id": team.id, "name": team.name, "headcount": len(members),
+                     "etp": str(sum((Decimal(m["etp"]) for m in members), Decimal("0"))), "members": members}
+            if with_pay:
+                entry["monthly_cost"] = str(sum((Decimal(m["monthly_cost"]) for m in members), Decimal("0")))
+            result.append(entry)
+        return jsonify(department={"id": department.id, "name": department.name},
+                       charges_coefficient=str(CHARGES), salary_visible=with_pay, teams=result)
 
     @app.get("/api/v1/scenarios")
     @require_identity
     def scenarios():
-        if not ({"hr", "finance"} & g.roles) and not ("manager" in g.roles and g.department_id):
+        granted = scope("projection:read")
+        if granted is None:
             return error("forbidden", 403)
         query = select(Scenario).order_by(Scenario.id)
-        if not ({"hr", "finance"} & g.roles):
+        if granted != "all":
             query = query.where(Scenario.department_id == g.department_id)
         if "department_id" in request.args:
             department_id = positive_id(request.args.get("department_id"))
@@ -312,7 +411,7 @@ def create_app(config=None):
             return error("invalid pagination", 400)
         offset = int(raw_offset)
         rows = g.db.scalars(query.offset(offset).limit(limit + 1)).all()
-        return jsonify(scenarios=[serialize(s) for s in rows[:limit]],
+        return jsonify(scenarios=[serialize(s, g.db) for s in rows[:limit]],
                        next_offset=offset + limit if len(rows) > limit else None)
 
     @app.get("/api/v1/scenarios/<int:scenario_id>")
@@ -321,7 +420,7 @@ def create_app(config=None):
         scenario = scoped_scenario(scenario_id)
         if not scenario:
             return error("not found", 404)
-        return jsonify(scenario=serialize(scenario))
+        return jsonify(scenario=serialize(scenario, g.db))
 
     @app.post("/api/v1/scenarios")
     @require_identity
@@ -351,12 +450,12 @@ def create_app(config=None):
                             start_date=payload["start_date"], end_date=payload["end_date"],
                             parameters=payload["parameters"], impacts=impacts,
                             source_hash=scenario_source_hash(g.db, department_id),
-                            status="draft", author=g.subject)
+                            status="draft", author=g.subject, author_name=g.display_name)
         g.db.add(scenario)
         g.db.flush()
         audit("scenario.create", f"scenario:{scenario.id}")
         g.db.commit()
-        return jsonify(scenario=serialize(scenario)), 201
+        return jsonify(scenario=serialize(scenario, g.db)), 201
 
     @app.post("/api/v1/scenarios/<int:scenario_id>/submit")
     @require_identity
@@ -364,7 +463,7 @@ def create_app(config=None):
         scenario = scoped_scenario(scenario_id)
         if not scenario:
             return error("not found", 404)
-        if not can_manage(scenario.department_id) or scenario.author != g.subject:
+        if not can_submit(scenario.department_id) or scenario.author != g.subject:
             return error("forbidden", 403)
         result = g.db.execute(update(Scenario).where(
             Scenario.id == scenario_id, Scenario.status == "draft"
@@ -375,7 +474,7 @@ def create_app(config=None):
         audit("scenario.submit", f"scenario:{scenario_id}")
         g.db.commit()
         g.db.refresh(scenario)
-        return jsonify(scenario=serialize(scenario))
+        return jsonify(scenario=serialize(scenario, g.db))
 
     @app.post("/api/v1/scenarios/<int:scenario_id>/decision")
     @require_identity
@@ -383,7 +482,7 @@ def create_app(config=None):
         scenario = scoped_scenario(scenario_id)
         if not scenario:
             return error("not found", 404)
-        if "finance" not in g.roles or scenario.author == g.subject:
+        if scope("scenario:decide") is None or scenario.author == g.subject:
             return error("forbidden", 403)
         payload = request.get_json(silent=True)
         if not isinstance(payload, dict) or set(payload) != {"decision", "reason"}:
@@ -401,14 +500,15 @@ def create_app(config=None):
         status = "approved" if payload["decision"] == "approve" else "rejected"
         result = g.db.execute(update(Scenario).where(
             Scenario.id == scenario_id, Scenario.status == "submitted"
-        ).values(status=status, decided_at=utcnow(), decided_by=g.subject, decision_reason=reason.strip()))
+        ).values(status=status, decided_at=utcnow(), decided_by=g.subject, decided_by_name=g.display_name,
+                 decision_reason=reason.strip()))
         if result.rowcount != 1:
             g.db.rollback()
             return error("invalid transition", 409)
         audit("scenario." + status, f"scenario:{scenario_id}")
         g.db.commit()
         g.db.refresh(scenario)
-        return jsonify(scenario=serialize(scenario))
+        return jsonify(scenario=serialize(scenario, g.db))
 
     @app.cli.command("init-demo")
     @click.option("--start", required=True, help="First month, YYYY-MM")

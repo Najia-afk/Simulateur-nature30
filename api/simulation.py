@@ -6,9 +6,9 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from sqlalchemy import select
 
 from .models import Baseline, Employee, Team
+from .roster import CHARGES
 
 CENT = Decimal("0.01")
-CHARGES = Decimal("1.20")
 KINDS = {
     "recruitment": "team",
     "retirement": "employee",

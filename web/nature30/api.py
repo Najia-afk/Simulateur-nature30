@@ -14,21 +14,23 @@ class APIError(Exception):
         super().__init__(message)
 
 
-def call(method, path, params=None, payload=None):
+def call(method, path, params=None, payload=None, token=None):
     try:
         response = requests.request(
             method,
             current_app.config["API_BASE_URL"] + path,
             params=params,
             json=payload,
-            headers={"Authorization": "Bearer " + session["access_token"], "Accept": "application/json"},
+            headers={"Authorization": "Bearer " + (token or session["access_token"]), "Accept": "application/json"},
             timeout=8,
             allow_redirects=False,
             stream=True,
         )
         with response:
-            if response.status_code in (401, 403):
-                raise APIError(response.status_code, "Accès refusé par le service de données.")
+            if response.status_code == 401:
+                raise APIError(401, "Votre session n'est plus valide. Reconnectez-vous.")
+            if response.status_code == 403:
+                raise APIError(403, "Votre rôle ou votre département ne vous autorise pas cette action ou cette donnée.")
             if response.status_code == 404:
                 raise APIError(404, "L'élément demandé est introuvable ou inaccessible.")
             if response.status_code == 409 and method == "GET" and path == "/api/v1/projections" and params and "scenario_id" in params:
@@ -58,12 +60,54 @@ def call(method, path, params=None, payload=None):
         raise APIError(502, message) from None
 
 
-def get(path, params=None):
-    return call("GET", path, params=params)
+def get(path, params=None, token=None):
+    return call("GET", path, params=params, token=token)
 
 
 def post(path, payload=None):
     return call("POST", path, payload=payload)
+
+
+def me(token=None):
+    data = get("/api/v1/me", token=token)
+    roles, permissions = data.get("roles"), data.get("permissions")
+    if (not isinstance(roles, list) or not isinstance(permissions, list)
+            or not all(isinstance(r, dict) and isinstance(r.get("key"), str) and isinstance(r.get("label"), str)
+                       for r in roles)
+            or not all(isinstance(p, dict) and isinstance(p.get("key"), str) and isinstance(p.get("label"), str)
+                       and isinstance(p.get("scope_label"), str) for p in permissions)):
+        raise APIError(502, "Les informations d'identité reçues sont invalides.")
+    return data
+
+
+def roles_catalog():
+    data = get("/api/v1/roles")
+    if (not isinstance(data.get("roles"), list) or not isinstance(data.get("permissions"), list)
+            or not isinstance(data.get("rules"), list)):
+        raise APIError(502, "Le catalogue des rôles reçu est invalide.")
+    return data
+
+
+def publications():
+    data = get("/api/v1/reconciliations", {"limit": 100})
+    items = data.get("reconciliations")
+    if not isinstance(items, list) or not all(
+        isinstance(r, dict) and type(r.get("version")) is int and isinstance(r.get("created_at"), str)
+        and isinstance(r.get("scenario_ids"), list) for r in items
+    ):
+        raise APIError(502, "L'historique des publications reçu est invalide.")
+    return items
+
+
+def employees(department_id):
+    data = get("/api/v1/employees", {"department_id": department_id})
+    teams = data.get("teams")
+    if not isinstance(teams, list) or not all(
+        isinstance(t, dict) and isinstance(t.get("name"), str) and isinstance(t.get("members"), list)
+        for t in teams
+    ):
+        raise APIError(502, "La liste des effectifs reçue est invalide.")
+    return data
 
 
 def departments():

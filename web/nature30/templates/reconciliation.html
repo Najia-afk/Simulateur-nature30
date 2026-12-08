@@ -5,7 +5,7 @@
 <section class="card projection">
   <p class="notice"><strong>Attention :</strong> la publication remplace le jeu publié pour tous les départements.
     Seuls les scénarios sélectionnés sur cette page seront inclus ; les autres publications et scénarios approuvés ne sont pas automatiquement repris.</p>
-  <p class="notice">Page {{ offset // 100 + 1 }} · seuls les scénarios approuvés de cette page peuvent être sélectionnés ensemble.</p>
+  <p class="notice">{% if offset %}Page {{ offset // 100 + 1 }} · {% endif %}Seuls les scénarios approuvés listés ici peuvent être sélectionnés ensemble.</p>
   <form method="post" action="{{ url_for('web.prepare_reconciliation') }}" class="reconciliation-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="offset" value="{{ offset }}">
@@ -13,7 +13,7 @@
       <label class="selection-choice"><input type="radio" name="mode" value="scenarios" required> Scénarios sélectionnés sur cette page</label>
       {% if scenarios %}
       <ul class="scenario-options">{% for item in scenarios %}
-        <li><label><input type="checkbox" name="scenario_id" value="{{ item.id }}"> {{ item.name }} · n° {{ item.id }}</label></li>
+        <li><label><input type="checkbox" name="scenario_id" value="{{ item.id }}" data-selects="scenarios"> <span>{{ item.name }}<small class="subline">{{ item.department_name or '' }}{% if item.target_label %} · {{ item.target_label }}{% endif %}{% if item.author_name %} · par {{ item.author_name }}{% endif %}</small></span></label></li>
       {% endfor %}</ul>
       {% else %}<p>Aucun scénario approuvé sur cette page.</p>{% endif %}
       <label class="selection-choice"><input type="radio" name="mode" value="base" required> Publier uniquement la base, sans scénario</label>
@@ -24,6 +24,6 @@
     {% if offset %}<a class="button button-outline" href="{{ url_for('web.reconciliations', offset=offset - 100) }}">Page précédente</a>{% endif %}
     {% if next_offset is not none %}<a class="button button-outline" href="{{ url_for('web.reconciliations', offset=next_offset) }}">Page suivante</a>{% endif %}
   </nav>
-  <p class="notice">Seule la Finance peut publier. Les droits et conflits sont contrôlés par le service de données.</p>
+  <p class="notice">Seule la Finance peut publier. Les droits et les conflits sont vérifiés au moment de la publication.</p>
 </section>
 {% endblock %}

@@ -2,7 +2,7 @@
   {% if result %}
   <div class="context-bar">
     <div><span class="context-icon" aria-hidden="true">◈</span><span><small>VOTRE PÉRIMÈTRE</small><strong>{{ result.department.name }}</strong></span></div>
-    <span class="pill">{% if scenario_id is defined %}Aperçu non publié{% elif result.publication %}Publication #{{ result.publication.version }}{% else %}Projection de référence{% endif %}</span>
+    <span class="pill">{% if scenario_id is defined %}Aperçu non publié{% elif result.publication %}Publication · version {{ result.publication.version }}{% else %}Projection de référence{% endif %}</span>
   </div>
   {% if summary %}
   <div class="metrics" aria-label="Synthèse sur la période affichée">
@@ -12,7 +12,7 @@
   </div>
   <div class="card projection">
     <div class="section-heading"><div><p class="eyebrow">COMPOSITION DU TOTAL</p><h2>Charges par nature</h2><p>Sommes sur {{ result.months|length }} mois, du {{ result.months[0].month }} au {{ result.months[-1].month }}.</p></div></div>
-    <div class="category-totals"><div><span>Nature 30 · personnel</span><strong>{{ summary.nature30|chf }}</strong></div><div><span>Hors nature 30 · prestations externes</span><strong>{{ summary.external|chf }}</strong></div></div>
+    <div class="category-totals"><div><span>Nature 30 · personnel</span><strong>{{ summary.nature30|chf }}</strong><small>dont salaires bruts (compte 301) {{ summary.salaries|chf }} · charges patronales (305) {{ summary.social_charges|chf }}</small></div><div><span>Hors nature 30 · prestations externes</span><strong>{{ summary.external|chf }}</strong></div></div>
     <p class="notice">Données fictives : aucune base de prestations externes n'est connue dans cette démo ; seuls les impacts de scénarios externes sont ajoutés. Il ne s'agit ni d'un réalisé ni d'un calcul de paie.</p>
   </div>
   <div class="card chart-card">

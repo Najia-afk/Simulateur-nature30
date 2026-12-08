@@ -71,6 +71,44 @@ def provider():
     return client
 
 
+def persona_token(username):
+    """Real access token of a demo account (password grant on the dedicated demo client)."""
+    from . import personas
+    config = current_app.config
+    secret = personas.password(username)
+    if not config.get("DEMO_MODE") or not secret:
+        raise IdentityError()
+    try:
+        response = requests.post(
+            config["OIDC_ISSUER"] + "/protocol/openid-connect/token",
+            data={"grant_type": "password", "username": username, "password": secret},
+            auth=(config["DEMO_CLIENT_ID"], config["DEMO_CLIENT_SECRET"]),
+            timeout=5, allow_redirects=False)
+        body = response.json() if response.status_code == 200 and len(response.content) < 65536 else None
+        access, lifetime = body["access_token"], int(body["expires_in"])
+        refresh = body.get("refresh_token")
+        if not isinstance(access, str) or not access or lifetime <= 0:
+            raise IdentityError()
+    except (requests.RequestException, ValueError, TypeError, KeyError) as exc:
+        raise IdentityError() from exc
+    return {"access_token": access, "expires_at": time.time() + lifetime,
+            "refresh_token": refresh if isinstance(refresh, str) else None}
+
+
+def end_persona_session(refresh_token):
+    """Best effort: close the Keycloak session opened by the demo password grant."""
+    config = current_app.config
+    if not refresh_token:
+        return
+    try:
+        requests.post(config["OIDC_ISSUER"] + "/protocol/openid-connect/logout",
+                      data={"refresh_token": refresh_token},
+                      auth=(config["DEMO_CLIENT_ID"], config["DEMO_CLIENT_SECRET"]),
+                      timeout=5, allow_redirects=False)
+    except requests.RequestException:
+        current_app.logger.warning("demo_persona_session_not_closed")
+
+
 def establish_session(token):
     userinfo = token.get("userinfo")
     access = token.get("access_token")

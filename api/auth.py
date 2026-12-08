@@ -5,6 +5,8 @@ import jwt
 from flask import current_app, g, jsonify, request
 from jwt import PyJWKClient
 
+from .permissions import effective_scope
+
 
 def validate_oidc_config(issuer, audience):
     if not isinstance(issuer, str):
@@ -44,6 +46,8 @@ def require_identity(fn):
                 raise ValueError("invalid roles")
             g.subject = subject
             g.roles = set(roles)
+            g.username = _label(claims.get("preferred_username"))
+            g.display_name = _label(claims.get("name")) or g.username
             department = claims.get("department_id")
             g.department_id = int(department) if (
                 isinstance(department, (int, str)) and not isinstance(department, bool)
@@ -56,14 +60,26 @@ def require_identity(fn):
     return wrapped
 
 
+def _label(value):
+    return value.strip() if isinstance(value, str) and 0 < len(value.strip()) <= 120 else None
+
+
+def scope(permission):
+    """Scope ('all', 'department' or None) the current identity holds for a permission."""
+    return effective_scope(g.roles, permission, g.department_id)
+
+
 def can_read(department_id):
-    return bool({"hr", "finance"} & g.roles) or (
-        "manager" in g.roles and g.department_id == department_id
-    )
+    granted = scope("projection:read")
+    return granted == "all" or (granted == "department" and g.department_id == department_id)
 
 
 def can_manage(department_id):
-    return "manager" in g.roles and g.department_id == department_id
+    return scope("scenario:create") == "department" and g.department_id == department_id
+
+
+def can_submit(department_id):
+    return scope("scenario:submit") == "department" and g.department_id == department_id
 
 
 def make_jwks_client(issuer):

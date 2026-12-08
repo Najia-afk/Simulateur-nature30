@@ -15,6 +15,16 @@
 		respond 403
 	}
 
+	# Token requests come only from our own services (server-side code exchange, demo switch);
+	# browsers never call this endpoint, so it is closed to the Internet.
+	@keycloak_token {
+		path /iam/realms/*/protocol/openid-connect/token*
+		not remote_ip private_ranges
+	}
+	handle @keycloak_token {
+		respond 403
+	}
+
 	@iam path /iam /iam/*
 	handle @iam {
 		reverse_proxy keycloak:8080

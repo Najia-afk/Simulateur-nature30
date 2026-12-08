@@ -15,9 +15,9 @@
     <p>Identifiez-vous avec votre compte professionnel pour accéder aux données autorisées.</p>
     <form method="post" action="{{ url_for('web.start_login') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="button button-primary full" type="submit">Se connecter avec Keycloak <span aria-hidden="true">→</span></button>
+      <button class="button button-primary full" type="submit">Se connecter <span aria-hidden="true">→</span></button>
     </form>
-    <p class="fineprint">Vos droits sont vérifiés par le service de données à chaque consultation.</p>
+    <p class="fineprint">Vos droits sont vérifiés à chaque consultation.</p>
   </div>
 </section>
 {% endblock %}

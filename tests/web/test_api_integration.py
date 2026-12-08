@@ -79,7 +79,7 @@ def test_real_api_scenario_create_preview_and_isolation(store, monkeypatch, kind
 
     manager = client_for(["manager"], 1)
     form = manager.get("/scenarios/new", base_url="https://web.example")
-    assert form.status_code == 200 and "Fictif 1-01".encode() in form.data
+    assert form.status_code == 200 and "Isabelle Rochat".encode() in form.data
     csrf = re.search(rb'name="csrf_token" value="([^"]+)"', form.data).group(1).decode()
     data = {"csrf_token": csrf, "department_id": "1", "name": "Renfort", "reason": "Besoin fictif",
             "kind": kind, "target": target, "start_date": "2026-01-16",
@@ -116,7 +116,7 @@ def test_real_api_scenario_create_preview_and_isolation(store, monkeypatch, kind
         published = finance.post("/reconciliations/confirm", data=fields, headers=headers, base_url="https://web.example")
         assert published.status_code == 200 and b"Version 1" in published.data
         dashboard = finance.get("/?department_id=1", base_url="https://web.example")
-        assert dashboard.status_code == 200 and b"Publication #1" in dashboard.data
+        assert dashboard.status_code == 200 and "Publication · version 1".encode() in dashboard.data
     assert manager.get("/scenarios/new?department_id=2", base_url="https://web.example").status_code == 403
     assert manager.get("/scenarios/1/preview?department_id=2", base_url="https://web.example").status_code == 403
     assert manager.get("/scenarios/999/preview?department_id=1", base_url="https://web.example").status_code == 404

@@ -24,9 +24,21 @@ docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt nature30-loca
 certutil -addstore -user Root nature30-local-ca.crt
 ```
 
-Comptes de démo (mots de passe dans `.env`, générés par `init_env.py`) : `finance`, `hr`, `manager-finance`,
-`manager-rh`, `manager-it`. Le responsable d'un département ne voit que son département ; RH et Finance voient
-tout ; seule la Finance publie.
+Comptes de démo (mots de passe dans `.env`, générés par `init_env.py`) :
+
+| Compte | Rôle | Voit / fait |
+|---|---|---|
+| `admin` | Administrateur de la démo | Aucune donnée métier ; **« Voir en tant que »** bascule vers un autre compte sans reconnexion |
+| `finance` (Sébastien Corboz) | Finance | Tout lire, approuver/refuser, publier |
+| `hr` (Stéphane Rapin) | RH | Tout lire, salaires compris, historique des publications |
+| `manager-finance` (Isabelle Rochat), `manager-rh` (Valérie Girardet), `manager-it` (Philippe Gindroz) | Responsable de département | Son département et ses salaires ; crée et soumet ses scénarios |
+
+Jeu de données : 49 personnes (Finance 12, RH 20, IT 17) avec matricule, fonction, âge, ETP et salaire.
+Pour une démo vivante (scénarios en brouillon, soumis, approuvés, refusés et publiés) :
+
+```text
+docker compose --profile test run --rm smoke python /scripts/demo_data.py
+```
 
 `SMOKE_WORKFLOW=1` (`docker compose --profile test run --rm -e SMOKE_WORKFLOW=1 smoke`) joue aussi création →
 soumission → approbation → publication : à réserver à une pile jetable.
@@ -47,13 +59,17 @@ soumission → approbation → publication : à réserver à une pile jetable.
 
    ```text
    git clone <votre-depot> nature30 && cd nature30
-   python3 scripts/init_env.py --host <nom-dns>
+   python3 scripts/init_env.py --host <nom-dns> --demo
    docker compose up -d --build
    docker compose --profile test run --rm smoke
    ```
 
-   `init_env.py --host` produit un `.env` de production (pas de CA locale). Le certificat est obtenu au premier
-   accès (quelques secondes). Conserver `.env` hors Git : il contient tous les secrets.
+   `--demo` active le sélecteur « Voir en tant que » de l'administrateur ; **sans `--demo`, il est désactivé**
+   (défaut pour un hôte public : le compte `admin` et le client Keycloak associé sont alors coupés). `init_env.py
+   --host` produit un `.env` de production (pas de CA locale). Le certificat est obtenu au premier accès
+   (quelques secondes). Conserver `.env` hors Git : il contient tous les secrets. Pour changer de mode plus tard :
+   `DEMO_MODE=true|false` dans `.env` **et** présence de `compose.demo.yaml` dans `COMPOSE_FILE`, puis
+   `docker compose up -d`.
 
 Mesure locale (Docker Desktop) : Keycloak ≈ 775 Mo, API ≈ 141 Mo, front ≈ 87 Mo, PostgreSQL ≈ 100 Mo,
 Caddy ≈ 26 Mo, soit ≈ 1,1 Go au repos ; des plafonds par conteneur sont définis dans `compose.yaml`. Le
@@ -77,7 +93,7 @@ changer les mots de passe dans PostgreSQL/Keycloak).
 
 ```text
 pip install -r requirements-test.txt
-python -m pytest -q tests          # 119 tests (API et front, SQLite + jetons RSA synthétiques)
+python -m pytest -q tests          # 143 tests (API et front, SQLite + jetons RSA synthétiques)
 ```
 
 Exécutés sur `python:3.15-alpine` (même base que les images). Le test de bout en bout réel est le service
@@ -87,18 +103,21 @@ Exécutés sur `python:3.15-alpine` (même base que les images). Le test de bout
 
 | Chemin | Rôle |
 |---|---|
-| `compose.yaml`, `compose.local.yaml` | Pile complète ; l'override local n'ajoute que la confiance en la CA de Caddy |
+| `compose.yaml`, `compose.local.yaml`, `compose.demo.yaml` | Pile complète ; `local` ajoute la confiance en la CA de Caddy, `demo` ce qu'il faut au sélecteur « Voir en tant que » |
 | `.env.example` | Modèle de configuration ; `scripts/init_env.py` génère `.env` |
 | `deploy/` | Caddyfile, script d'initialisation PostgreSQL, realm Keycloak (comptes de démo) |
 | `api/`, `web/` | Services Python (README de chacun pour le contrat et la configuration) |
 | `infra/` | Terraform Lightsail + bootstrap Docker |
-| `scripts/` | `init_env.py`, `smoke.py` |
+| `scripts/` | `init_env.py`, `smoke.py` (test de bout en bout), `demo_data.py` (scénarios d'exemple) |
 | `SPECIFICATIONS.md`, `ARCHITECTURE.md` | Règles métier, sécurité, cadre juridique |
 
 ## Sécurité et limites
 
-- Un seul port public (80/443, Caddy) ; API, PostgreSQL et Keycloak ne sont pas publiés ; réseau de données interne.
+- Un seul port public (80/443, Caddy) ; API, PostgreSQL et Keycloak ne sont pas publiés ; réseau de données interne ;
+  console Keycloak et endpoint `/token` fermés aux IP publiques.
 - Secrets uniquement dans `.env` (ignoré par Git, mode 0600) ; aucun mot de passe par défaut connu.
 - Nœud unique : pas de haute disponibilité ; sauvegardes à votre charge ; certificats gérés par Caddy.
 - La déconnexion ne ferme pas la session SSO Keycloak ; un droit retiré agit à l'expiration du jeton (15 min).
+- Le mode démo (administrateur qui simule des comptes) n'est pas fait pour de vraies données ; il est désactivé
+  par défaut sur un hôte public.
 - Ce n'est ni de la paie, ni un budget voté, ni une conformité juridique : voir `ARCHITECTURE.md`.

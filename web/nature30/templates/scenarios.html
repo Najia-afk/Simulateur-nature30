@@ -1,28 +1,28 @@
 {% extends "base.html" %}
 {% block title %}Scénarios{% endblock %}
 {% block content %}
-<div class="page-heading"><div><p class="eyebrow">PILOTAGE · SUIVI</p><h1>Scénarios</h1><p class="lead">Retrouvez les scénarios accessibles à votre compte.</p></div><a class="button button-dark" href="{{ url_for('web.new_scenario') }}">Créer un scénario</a></div>
+<div class="page-heading"><div><p class="eyebrow">PILOTAGE · SUIVI</p><h1>Scénarios</h1><p class="lead">Retrouvez les scénarios accessibles à votre compte.</p></div>{% if can('scenario:create') %}<a class="button button-dark" href="{{ url_for('web.new_scenario') }}">Créer un scénario</a>{% endif %}</div>
 <section class="card projection">
-  <div class="section-heading"><div><p class="eyebrow">CONSULTATION</p><h2>Vos scénarios</h2><p>La liste et les droits sont fournis par le service de données.</p></div><span class="pill">{{ scenarios|length }} scénario{% if scenarios|length != 1 %}s{% endif %}</span></div>
+  <div class="section-heading"><div><p class="eyebrow">CONSULTATION</p><h2>Vos scénarios</h2><p>Consultez les scénarios de votre périmètre et leur avancement.</p></div><span class="pill">{{ scenarios|length }} scénario{% if scenarios|length != 1 %}s{% endif %}</span></div>
   {% if scenarios %}
-  <div class="table-wrap"><table><thead><tr><th scope="col">Scénario</th><th scope="col">Département</th><th scope="col">Statut</th><th scope="col">Action</th></tr></thead><tbody>
-  {% for item in scenarios %}<tr><th scope="row">{{ item.name or item.title or item.id or 'Sans intitulé' }}{% if item.parameters is mapping %}<details class="scenario-expand"><summary>Voir les informations</summary>{% include "_scenario_details.html" %}</details>{% endif %}</th><td>{{ item.department.name if item.department is mapping else (item.department_name or item.department_id or '—') }}</td><td><span class="status">{{ {'draft': 'Brouillon', 'submitted': 'Soumis', 'approved': 'Approuvé', 'rejected': 'Refusé'}.get(item.status, item.status or 'Non précisé') }}</span></td><td>
+  <div class="table-wrap"><table class="list"><thead><tr><th scope="col">Scénario</th><th scope="col">Département</th><th scope="col">Statut</th><th scope="col">Action</th></tr></thead><tbody>
+  {% for item in scenarios %}<tr><th scope="row">{{ item.name or item.title or item.id or 'Sans intitulé' }}<small class="subline">{{ item.target_label or '' }}{% if item.author_name %} · par {{ item.author_name }}{% endif %}</small>{% if item.parameters is mapping %}<details class="scenario-expand"><summary>Voir les informations</summary>{% include "_scenario_details.html" %}</details>{% endif %}</th><td>{{ item.department.name if item.department is mapping else (item.department_name or item.department_id or '—') }}</td>  <td><span class="status status-{{ item.status }}">{{ {'draft': 'Brouillon', 'submitted': 'Soumis', 'approved': 'Approuvé', 'rejected': 'Refusé'}.get(item.status, item.status or 'Non précisé') }}</span>{% if item.status == 'rejected' and item.decision_reason %}<small class="subline">Motif : {{ item.decision_reason }}</small>{% endif %}</td><td class="actions">
   {% if item.id is integer and item.id > 0 and item.department_id is integer and item.department_id > 0 %}<a class="button button-outline" href="{{ url_for('web.preview_scenario', scenario_id=item.id, department_id=item.department_id) }}">Aperçu</a>{% endif %}
-  {% if item.id is integer and item.id > 0 and item.status == 'draft' %}
-    <form method="post" action="{{ url_for('web.submit_scenario', scenario_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-outline" type="submit">Soumettre</button></form>
-  {% elif item.id is integer and item.id > 0 and item.status == 'submitted' %}
+  {% if item.id is integer and item.id > 0 and item.status == 'draft' and can('scenario:submit') and user.subject == item.author %}
+      <form method="post" action="{{ url_for('web.submit_scenario', scenario_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-dark" type="submit">Soumettre</button></form>
+  {% elif item.id is integer and item.id > 0 and item.status == 'submitted' and can('scenario:decide') and user.subject != item.author %}
     <form method="post" action="{{ url_for('web.decide_scenario', scenario_id=item.id) }}" class="decision-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="offset" value="{{ offset }}">
       <label for="reason-{{ item.id }}">Motif (obligatoire pour un refus)</label><input id="reason-{{ item.id }}" name="reason" maxlength="1000" value="{{ decision_reason if decision_error_id == item.id else '' }}" {% if decision_error_id == item.id %}aria-invalid="true" aria-describedby="reason-error-{{ item.id }}"{% endif %}>
       {% if decision_error_id == item.id %}<span class="field-error" id="reason-error-{{ item.id }}" role="alert">Indiquez le motif du refus.</span>{% endif %}
-      <button class="button button-outline" name="decision" value="approve" type="submit">Approuver</button>
-      <button class="button button-outline" name="decision" value="reject" type="submit">Refuser</button>
+        <div class="decision-buttons"><button class="button button-dark" name="decision" value="approve" type="submit">Approuver</button>
+        <button class="button button-danger" name="decision" value="reject" type="submit">Refuser</button></div>
     </form>
-  {% else %}—{% endif %}</td></tr>{% endfor %}
+    {% else %}{% if item.status == 'submitted' %}<span class="subline">En attente de décision de la Finance</span>{% else %}<span class="subline">Aucune action</span>{% endif %}{% endif %}</td></tr>{% endfor %}
   </tbody></table></div>
   {% else %}<div class="empty">Aucun scénario disponible.</div>{% endif %}
   {% if offset or next_offset is not none %}<nav class="pagination" aria-label="Pagination des scénarios">{% if offset %}<a class="button button-outline" href="{{ url_for('web.scenarios') }}">Première page</a>{% endif %}{% if next_offset is not none %}<a class="button button-outline" href="{{ url_for('web.scenarios', offset=next_offset) }}">Page suivante →</a>{% endif %}</nav>{% endif %}
-  <p class="notice">Le service de données vérifie vos droits et les transitions ; l'aperçu ne publie aucune projection.</p>
+  <p class="notice">Vos droits et les transitions autorisées sont vérifiés à chaque action ; l'aperçu ne publie aucune projection.</p>
 </section>
 {% endblock %}

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Effectifs{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">PILOTAGE · EFFECTIFS</p><h1>Les équipes, personne par personne.</h1><p class="lead">Matricule, fonction, âge et taux d'activité{% if data and data.salary_visible %} ; salaires et coûts employeur de votre périmètre{% endif %}. Données fictives.</p></div></div>
+<section class="card filters" aria-label="Filtres">
+  <form method="get" action="{{ url_for('web.staff') }}">
+    <div class="field"><label for="department_id">Département</label><select id="department_id" name="department_id" {% if not departments %}disabled{% endif %}>{% for department in departments %}<option value="{{ department.id }}" {% if department.id|string == selected %}selected{% endif %}>{{ department.name }}</option>{% endfor %}</select></div>
+    <button class="button button-dark" type="submit" {% if not departments %}disabled{% endif %}>Afficher</button>
+  </form>
+  <p><span class="security-dot"></span> {% if data and data.salary_visible %}Salaires visibles dans votre périmètre{% else %}Salaires masqués pour votre rôle{% endif %}</p>
+</section>
+{% if data %}
+<div class="metrics">
+  <article class="metric card"><span class="metric-label">Personnes</span><strong>{{ totals.people }}</strong><span>{{ data.teams|length }} équipes</span></article>
+  <article class="metric card"><span class="metric-label">ETP</span><strong>{{ totals.etp }}</strong><span>Somme des taux d'activité</span></article>
+  {% if data.salary_visible %}<article class="metric card"><span class="metric-label">Coût employeur mensuel</span><strong>{{ totals.cost|chf }}</strong><span>Salaire annuel brut ÷ 12 (13e salaire inclus) × ETP × {{ data.charges_coefficient }}</span></article>{% endif %}
+</div>
+{% if totals.retiring_people %}
+<p class="notice card callout"><strong>{{ totals.retiring_people }} départ{{ 's' if totals.retiring_people != 1 }} à la retraite (65 ans) dans les 24 prochains mois.</strong>
+  {% if data.salary_visible %}Ils représentent {{ totals.retiring_cost|chf }} de coût employeur par an, encore compté dans la référence : un scénario « Retraite » les en retire.{% else %}Ils restent comptés dans la référence tant qu'un scénario « Retraite » n'est pas publié.{% endif %}</p>
+{% endif %}
+<div class="card filters staff-tools" data-staff-tools hidden>
+  <div class="field"><label for="staff-search">Rechercher une personne</label><input id="staff-search" type="search" placeholder="Nom, matricule ou fonction" autocomplete="off"></div>
+  <label class="check"><input id="staff-retiring" type="checkbox"> Départs à la retraite d'ici 24 mois</label>
+  <p id="staff-count" role="status" aria-live="polite"></p>
+</div>
+{% for team in data.teams %}
+<section class="card projection" data-team>
+  <div class="section-heading"><div><p class="eyebrow">ÉQUIPE</p><h2>{{ team.name }}</h2><p>{{ team.headcount }} personne{{ 's' if team.headcount != 1 }} · {{ team.etp }} ETP{% if data.salary_visible %} · {{ team.monthly_cost|chf }} / mois{% endif %}</p></div></div>
+  <div class="table-wrap"><table class="roster"><caption class="visually-hidden">Personnes de l'équipe {{ team.name }}</caption><thead><tr><th scope="col">Personne</th><th scope="col">Matricule</th><th scope="col">Fonction</th><th scope="col" class="num">Âge</th><th scope="col" class="num">ETP</th><th scope="col">Retraite (65 ans)</th>{% if data.salary_visible %}<th scope="col" class="num">Salaire annuel brut (100 %)</th><th scope="col" class="num">Coût employeur / mois</th>{% endif %}</tr></thead><tbody>
+    {% for m in team.members %}{% set retiring = m.retirement_date <= retirement_limit %}<tr data-person="{{ (m.first_name ~ ' ' ~ m.last_name ~ ' ' ~ m.matricule ~ ' ' ~ m.job_title)|lower }}" data-retiring="{{ 1 if retiring else 0 }}"><th scope="row">{{ m.first_name }} {{ m.last_name }}{% if m.is_manager %} <span class="pill">Direction</span>{% endif %}</th><td>{{ m.matricule }}</td><td>{{ m.job_title }}</td><td class="num">{{ m.age }}</td><td class="num">{{ m.etp }}</td><td>{% if retiring %}<span class="status" title="Départ à la retraite prévu en {{ m.retirement_date|month_fr }}">{{ m.retirement_date|month_fr }}</span>{% if can('scenario:create') %}<a class="inline-link" href="{{ url_for('web.new_scenario', department_id=selected, kind='retirement', target='employee:' ~ m.id, start_date=m.retirement_date, name='Départ à la retraite de ' ~ m.first_name ~ ' ' ~ m.last_name) }}">Créer le scénario</a>{% endif %}{% else %}<span class="subline">—</span>{% endif %}</td>{% if data.salary_visible %}<td class="num">{{ m.annual_salary|chf }}</td><td class="num">{{ m.monthly_cost|chf }}</td>{% endif %}</tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endfor %}
+{% else %}<div class="card empty">Aucun département disponible.</div>{% endif %}
+{% endblock %}

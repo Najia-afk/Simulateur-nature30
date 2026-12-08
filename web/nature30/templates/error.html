@@ -1,5 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Erreur{% endblock %}
+{% block title %}{{ 'Accès non autorisé' if status == 403 else 'Information' }}{% endblock %}
 {% block content %}
-<section class="card error-card" role="alert"><p class="eyebrow">INFORMATION · {{ status }}</p><h1>Une action est nécessaire</h1><p>{{ message }}</p><a class="button button-dark" href="{{ url_for('web.dashboard') }}">Retour aux projections</a></section>
+<section class="card error-card" role="alert"><p class="eyebrow">{{ 'ACCÈS REFUSÉ' if status == 403 else 'INFORMATION' }}</p><h1>{% if status == 403 %}Votre rôle ne permet pas cette action{% elif status == 401 %}Votre session a expiré{% elif status in (502, 503) %}Le service est momentanément indisponible{% elif status == 404 %}Élément introuvable{% else %}Une action est nécessaire{% endif %}</h1><p>{{ message }}</p>
+  {% if status == 401 %}<a class="button button-dark" href="{{ url_for('web.login') }}">Se reconnecter</a>{% endif %}
+  {% if user and can('projection:read') %}<a class="button button-dark" href="{{ url_for('web.dashboard') }}">Retour aux projections</a>{% endif %}
+  {% if user %}<a class="button button-outline" href="{{ url_for('web.roles') }}">Voir mes droits</a>{% endif %}</section>
 {% endblock %}

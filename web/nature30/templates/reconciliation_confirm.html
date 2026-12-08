@@ -2,7 +2,7 @@
 {% block title %}Confirmer la réconciliation{% endblock %}
 {% block content %}
 <section class="card projection">
-  <p class="eyebrow">CONFIRMATION · PAGE {{ offset // 100 + 1 }}</p>
+  <p class="eyebrow">CONFIRMATION{% if offset %} · PAGE {{ offset // 100 + 1 }}{% endif %}</p>
   <h1>Confirmer la publication ?</h1>
   <p class="notice"><strong>Cette publication remplace le jeu publié pour tous les départements.</strong>
     Les scénarios non sélectionnés ne seront pas inclus.</p>
@@ -10,7 +10,7 @@
   <p><strong>Base seule, sans aucun scénario.</strong></p>
   {% else %}
   <p>Scénarios sélectionnés :</p>
-  <ul>{% for item in selected %}<li>{{ item.name }} · n° {{ item.id }}</li>{% endfor %}</ul>
+  <ul>{% for item in selected %}<li>{{ item.name }}{% if item.department_name %} · {{ item.department_name }}{% endif %}{% if item.target_label %} · {{ item.target_label }}{% endif %}</li>{% endfor %}</ul>
   {% endif %}
   <form method="post" action="{{ url_for('web.confirm_reconciliation') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
