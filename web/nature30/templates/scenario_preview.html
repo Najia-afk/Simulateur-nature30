@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Aperçu du scénario{% endblock %}
 {% block content %}
-<div class="page-heading"><div><p class="eyebrow">SCÉNARIOS · APERÇU NON PUBLIÉ</p><h1>Aperçu : {{ item.name }}</h1><p class="lead">Cet aperçu compare un seul scénario à la base actuelle, pas à la dernière publication. Il ne modifie pas la projection publiée.</p></div><a class="button button-outline" href="{{ url_for('web.scenarios') }}">Retour aux scénarios</a></div>
-<section class="card projection"><h2>{{ item.name }}</h2>{% include "_scenario_details.html" %}</section>
+<div class="page-heading"><div><h1>Aperçu — {{ item.name }}</h1><p class="lead">Comparaison de ce seul scénario avec la référence actuelle du département (pas avec la dernière publication). Rien n'est publié.</p></div><a class="button button-outline" href="{{ url_for('web.scenarios') }}">Retour aux scénarios</a></div>
+<section class="card projection"><h2>Scénario n° {{ item.id }}</h2>{% include "_scenario_details.html" %}</section>
 {% include "_projection.html" %}
 {% endblock %}

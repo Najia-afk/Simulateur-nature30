@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Rôles et droits{% endblock %}
 {% block content %}
-<div class="page-heading"><div><p class="eyebrow">ACCÈS · RÔLES ET DROITS</p><h1>Ce que votre rôle permet.</h1><p class="lead">Les rôles sont attribués par l'administrateur de l'identité ; les droits ci-dessous sont ceux appliqués à chaque action.</p></div></div>
+<div class="page-heading"><div><h1>Rôles et droits</h1><p class="lead">Les rôles sont attribués dans le service d'identité ; les droits ci-dessous sont ceux que le service applique à chaque action.</p></div></div>
 <section class="card projection">
-  <div class="section-heading"><div><p class="eyebrow">VOTRE COMPTE</p><h2>{{ user.name or user.username or 'Compte' }}</h2>
+  <div class="section-heading"><div><h2>Votre compte · {{ user.name or user.username or 'Compte' }}</h2>
     <p>{% if user.roles %}{% for role in user.roles %}<span class="pill">{{ role.label }}</span> {% endfor %}{% else %}Aucun rôle métier reconnu.{% endif %}{% if user.department %} · Département {{ user.department.name }}{% endif %}</p></div></div>
   {% if user.permissions %}
   <div class="table-wrap"><table class="matrix"><thead><tr><th scope="col">Droit</th><th scope="col">Périmètre</th></tr></thead><tbody>
@@ -12,7 +12,7 @@
   {% else %}<p class="notice">Ce compte n'a aucun droit sur les données métier.</p>{% endif %}
 </section>
 <section class="card projection">
-  <div class="section-heading"><div><p class="eyebrow">CATALOGUE</p><h2>Qui peut quoi</h2><p>« Tous » signifie tous les départements ; « Son département » limite au département du responsable.</p></div></div>
+  <div class="section-heading"><div><h2>Catalogue des droits par rôle</h2><p>« Tous » : tous les départements ; « Son département » : limité au département du responsable.</p></div></div>
   <div class="table-wrap"><table class="matrix"><thead><tr><th scope="col">Droit</th>{% for role in catalog.roles %}<th scope="col">{{ role.label }}</th>{% endfor %}</tr></thead><tbody>
     {% for permission in catalog.permissions %}<tr><th scope="row">{{ permission.label }}</th>{% for role in catalog.roles %}{% set grant = grants[role.key].get(permission.key) %}<td>{% if grant %}<span class="grant grant-{{ grant.scope }}">{{ 'Tous' if grant.scope == 'all' and permission.key != 'identity:simulate' else ('Son département' if grant.scope == 'department' else 'Oui') }}</span>{% else %}<span class="grant-none" aria-label="Non">—</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}
   </tbody></table></div>

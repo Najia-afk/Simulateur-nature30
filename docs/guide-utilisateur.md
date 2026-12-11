@@ -14,7 +14,9 @@ exactes sont dans [SPECIFICATIONS.md](../SPECIFICATIONS.md).
 | **Publication** | Jeu officiel de projections de tous les départements, produit par la Finance à partir de scénarios approuvés. Chaque publication a un numéro de version ; l'historique est conservé. |
 | **Nature 30 / hors nature 30** | Charges de personnel (inspirées du groupe 30 MCH2) / prestations externes. |
 
-Montants en CHF, arrondis au centime ; les mois partiels sont calculés au prorata des jours calendaires.
+Montants en CHF : les calculs sont faits au centime, l'affichage est arrondi au franc avec le séparateur de
+milliers suisse (`CHF 1’029’310`) ; l'unité figure dans l'en-tête des colonnes. Mois affichés en abrégé
+(`janv. 2027`), dates au format `jj.mm.aaaa`. Les mois partiels sont calculés au prorata des jours calendaires.
 
 ## 2. Se connecter et se déconnecter
 
@@ -90,7 +92,13 @@ salaires et coûts de 0 à 1 000 000 CHF, deux décimales, ETP de 0,01 à 1,00.
    ou devenu périmé doit être recréé (pas de modification en place).
 
 Un scénario devient **périmé** si les données sources de son département changent après sa création (import
-RH, autre publication des effectifs) : l'aperçu l'indique et la Finance ne peut plus l'approuver.
+RH, autre publication des effectifs) : la liste l'indique par une pastille « Périmé », l'aperçu et la décision
+sont désactivés, et le bouton **Recréer** ouvre le formulaire prérempli (type, cible, date de début, intitulé ;
+la date de fin et les hypothèses sont à ressaisir).
+
+La liste des scénarios affiche pour chacun : type, cible, auteur, numéro, département, période, **impact total
+en CHF sur l'horizon** (positif = charge supplémentaire), date de création et statut. Un scénario peut donc être
+apprécié sans l'ouvrir ; « Détails » déplie le motif et les hypothèses.
 
 ## 7. Finance : décider, composer, publier
 
@@ -113,10 +121,12 @@ Sur **Publication** :
 
 ### Publier
 
-La page de confirmation affiche la composition par département. **Confirmer** publie une nouvelle version pour
+La page de confirmation affiche d'abord un **résumé par département** (ETP de référence, référence, projection,
+écart en CHF et en %) avec le total, puis le détail mensuel repliable. **Confirmer** publie une nouvelle version pour
 tous les départements, de façon atomique : en cas d'erreur, la publication précédente est conservée. Rejouer
 exactement la même sélection ne crée pas de nouvelle version. Si les données ont changé entre l'aperçu et la
-confirmation, la publication est refusée et il faut prévisualiser à nouveau.
+confirmation, la publication est refusée et il faut prévisualiser à nouveau. Les scénarios approuvés devenus
+périmés apparaissent grisés et ne peuvent pas être sélectionnés.
 
 ## 8. RH : effectifs, historique, import
 

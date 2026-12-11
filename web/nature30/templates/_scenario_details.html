@@ -2,9 +2,10 @@
   <div><dt>Type</dt><dd>{{ {'recruitment': 'Recrutement', 'retirement': 'Retraite', 'activity_change': 'Changement de taux', 'salary_adjustment': 'Ajustement salarial', 'temporary_staff': 'Renfort temporaire', 'external_service': 'Prestation externe'}.get(item.kind, item.kind) }}</dd></div>
   <div><dt>Département</dt><dd>{{ item.department_name or ('n° ' ~ item.department_id) }}</dd></div>
   <div><dt>Cible</dt><dd>{{ item.target_label or (('Équipe' if item.target_type == 'team' else 'Personne') ~ ' n° ' ~ item.target_id) }}</dd></div>
-  <div><dt>Période</dt><dd>Du {{ item.start_date }} au {{ item.end_date }}</dd></div>
+  <div><dt>Période</dt><dd>Du {{ item.start_date|date_ch }} au {{ item.end_date|date_ch }}</dd></div>
   <div><dt>Motif</dt><dd>{{ item.reason }}</dd></div>
   <div><dt>Hypothèses</dt><dd>{% for key, value in item.parameters.items() %}{{ {'monthly_salary': 'Salaire mensuel brut CHF (100 %, 13e inclus)', 'monthly_cost': 'Coût mensuel CHF', 'etp': 'ETP', 'percent': 'Variation %'}.get(key, key) }} : {{ value }}{% if not loop.last %} · {% endif %}{% else %}Aucune{% endfor %}</dd></div>
-  <div><dt>Auteur</dt><dd>{{ item.author_name or 'Compte inconnu' }}</dd></div>
-  {% if item.decided_by %}<div><dt>Décision</dt><dd>{{ item.decided_by_name or 'Compte inconnu' }} · {{ item.decided_at[:16]|replace('T', ' ') if item.decided_at else '' }}{% if item.decision_reason %} · {{ item.decision_reason }}{% endif %}</dd></div>{% endif %}
+  {% if item.impact_total is defined and item.impact_total is not none %}<div><dt>Impact total</dt><dd>{{ item.impact_total|chf }} sur l'horizon de projection</dd></div>{% endif %}
+  <div><dt>Auteur</dt><dd>{{ item.author_name or 'Compte inconnu' }}{% if item.created_at %} · {{ item.created_at|date_ch }}{% endif %}</dd></div>
+  {% if item.decided_by %}<div><dt>Décision</dt><dd>{{ item.decided_by_name or 'Compte inconnu' }} · {{ item.decided_at|date_ch if item.decided_at else '' }}{% if item.decision_reason %} · {{ item.decision_reason }}{% endif %}</dd></div>{% endif %}
 </dl>

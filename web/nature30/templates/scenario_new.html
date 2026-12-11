@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Créer un scénario{% endblock %}
 {% block content %}
-<div class="page-heading"><div><p class="eyebrow">SCÉNARIOS · NOUVEAU BROUILLON</p><h1>Donnez vie à une hypothèse.</h1><p class="lead">Choisissez une situation, définissez son périmètre et mesurez son impact.</p></div><a class="button button-outline" href="{{ url_for('web.scenarios') }}">← Retour aux scénarios</a></div>
+<div class="page-heading"><div><h1>Nouveau scénario</h1><p class="lead">Un scénario est une hypothèse datée sur une personne ou une équipe ; sa création enregistre un brouillon et affiche l'aperçu. Rien n'est publié.</p></div><a class="button button-outline" href="{{ url_for('web.scenarios') }}">Retour aux scénarios</a></div>
 <section class="card projection">
   <form method="get" action="{{ url_for('web.new_scenario') }}" class="department-picker">
     <div class="field"><label for="department">Département</label><select id="department" name="department_id" {% if not departments %}disabled{% endif %}>{% for dept in departments %}<option value="{{ dept.id }}" {% if dept.id|string == department_id %}selected{% endif %}>{{ dept.name }}</option>{% endfor %}</select></div>
@@ -9,7 +9,7 @@
   </form>
   {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
   {% if department_id %}
-  <p class="notice">La création enregistre un brouillon ; l'aperçu suit l'enregistrement. Aucune projection n'est publiée.</p>
+  <p class="notice">Montants en CHF, deux décimales au maximum (point décimal). Les mois partiels sont calculés au prorata des jours calendaires.</p>
   <form method="post" action="{{ url_for('web.create_scenario') }}" class="scenario-form" data-scenario-form data-retirement-end="{{ targets.horizon.end }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="department_id" value="{{ department_id }}">
@@ -26,8 +26,7 @@
     <div class="field" data-end-field><label for="end_date">Fin de période</label><input id="end_date" name="end_date" type="date" min="{{ targets.horizon.start }}" max="{{ targets.horizon.end }}" value="{{ values.get('end_date', '') }}" required></div>
     <p class="form-hint wide" data-retirement-hint>Pour une retraite, indiquez la date du départ : son effet se poursuit jusqu'au {{ horizon_end }}, fin de la projection.</p>
     <fieldset class="wide" data-parameters><legend>Hypothèses</legend>
-      <p class="form-hint">Deux décimales au maximum, avec un point. Les mois partiels sont calculés au prorata des jours calendaires.</p>
-      <p class="form-hint" data-hint-kinds="recruitment temporary_staff">Pour un recrutement ou un renfort, le coût inclut des charges fictives de 20 %.</p>
+      <p class="form-hint" data-hint-kinds="recruitment temporary_staff">Pour un recrutement ou un renfort, le coût employeur = salaire mensuel × ETP × 1,20 (coefficient forfaitaire de cotisations de l'employeur).</p>
       <div class="parameters">
         <div class="field" data-kinds="recruitment temporary_staff"><label for="monthly_salary">Salaire mensuel brut · CHF (à 100 %, 13e inclus)</label><input id="monthly_salary" name="monthly_salary" type="number" step="0.01" min="0" max="1000000" value="{{ values.get('monthly_salary', '') }}"></div>
         <div class="field" data-kinds="recruitment temporary_staff activity_change"><label for="etp">Taux d'activité · ETP</label><input id="etp" name="etp" type="number" step="0.01" min="0.01" max="1" value="{{ values.get('etp', '') }}"></div>

@@ -3,21 +3,23 @@
 {% block content %}
 <section class="login-layout">
   <div>
-    <p class="eyebrow">SIMULATEUR NATURE 30</p>
-    <h1>Anticipez les charges de personnel, en toute clarté.</h1>
-    <p class="lead">Consultez les projections de votre périmètre et suivez les scénarios depuis un espace sécurisé.</p>
-    <div class="feature-list"><span>01 <b>Vision mensuelle</b></span><span>02 <b>Scénarios suivis</b></span><span>03 <b>Accès maîtrisé</b></span></div>
+    <h1>Nature 30 — simulateur de charges de personnel</h1>
+    <p class="lead">Projections sur 24 mois des charges de personnel (groupe 30 du plan comptable MCH2) par département :
+      scénarios d'effectifs des responsables, décision et publication par la Finance, suivi des effectifs par les RH.</p>
+    <ul class="feature-list">
+      <li><b>Référence et projection</b> mensuelles en CHF, par département</li>
+      <li><b>Six types de scénarios</b> : recrutement, retraite, changement de taux, ajustement salarial, renfort temporaire, prestation externe</li>
+      <li><b>Droits par rôle et par département</b>, vérifiés par le service à chaque consultation</li>
+    </ul>
   </div>
   <div class="card login-card">
-    <span class="icon-badge" aria-hidden="true">↗</span>
-    <p class="eyebrow">ESPACE SÉCURISÉ</p>
-    <h2>Bienvenue</h2>
-    <p>Identifiez-vous avec votre compte professionnel pour accéder aux données autorisées.</p>
+    <h2>Connexion</h2>
+    <p>Identifiez-vous avec le compte de votre organisation. Vous serez redirigé·e vers le service d'identité.</p>
     <form method="post" action="{{ url_for('web.start_login') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="button button-primary full" type="submit">Se connecter <span aria-hidden="true">→</span></button>
+      <button class="button button-primary full" type="submit">Se connecter</button>
     </form>
-    <p class="fineprint">Vos droits sont vérifiés à chaque consultation.</p>
+    <p class="fineprint">Démonstration : toutes les personnes, montants et comptes sont fictifs.</p>
   </div>
 </section>
 {% endblock %}

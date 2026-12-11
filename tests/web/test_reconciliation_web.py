@@ -118,7 +118,7 @@ def test_selection_stacks_across_pages_and_publishes_previewed_composition(flow)
     fields = [("offset", "100"), ("mode", "scenarios")]
     preview = post(client, "/reconciliations/prepare", token, fields)
     assert preview.status_code == 200 and b"Projet &lt;A&gt;" in preview.data and b"Projet B" in preview.data
-    assert b"110.00 CHF" in preview.data and preview_calls == [[1, 3]]
+    assert b"<td>110</td>" in preview.data and b"sum\xc3\xa9 par d\xc3\xa9partement" in preview.data and preview_calls == [[1, 3]]
     result = confirm(client, token, preview)
     assert result.status_code == 200 and b"Version 7" in result.data
     assert preview_calls == [[1, 3], [1, 3]]

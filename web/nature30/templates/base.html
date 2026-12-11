@@ -12,7 +12,7 @@
 <body>
   <a class="skip" href="#contenu">Aller au contenu</a>
   <header class="topbar">
-    <a class="brand" href="{{ url_for('web.dashboard') }}"><span class="brand-mark">N<span>30</span></span><span>nature<span class="brand-number">30</span><small>Helvetia Horizon</small></span></a>
+    <a class="brand" href="{{ url_for('web.dashboard') }}"><span class="brand-mark">N<span>30</span></span><span>Nature 30<small>Helvetia Horizon</small></span></a>
     {% if session.get('access_token') %}
     <nav aria-label="Navigation principale">
       {% if can('projection:read') %}<a href="{{ url_for('web.dashboard') }}"{% if request.endpoint == 'web.dashboard' %} aria-current="page"{% endif %}>Vue d'ensemble</a>
@@ -44,6 +44,6 @@
     <form method="post" action="{{ url_for('web.demo_reset') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-outline" type="submit">Revenir à l'administrateur</button></form></div>
   {% endif %}
   <main id="contenu" class="page">{% with messages = get_flashed_messages() %}{% for message in messages %}<p class="flash" role="status">{{ message }}</p>{% endfor %}{% endwith %}{% block content %}{% endblock %}</main>
-  <footer><span>Nature 30 · Helvetia Horizon</span><span>Données fictives · Référentiel inspiré du MCH2 · CHF</span></footer>
+  <footer><span>Nature 30 · Helvetia Horizon · données fictives</span><span>Montants en CHF arrondis au franc (calculs au centime) · référentiel inspiré du MCH2, groupe 30</span></footer>
 </body>
 </html>

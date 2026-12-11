@@ -12,6 +12,15 @@ document.body.addEventListener("htmx:sendError", function () {
   }
 });
 
+// Repères d'année sous le graphique : positionnés via le CSSOM (la CSP interdit les styles en ligne).
+function placeYearTicks(root) {
+  for (const tick of (root || document).querySelectorAll(".chart-years span[data-x]")) {
+    tick.style.left = tick.dataset.x + "%";
+  }
+}
+placeYearTicks(document);
+document.body.addEventListener("htmx:afterSwap", function (event) { placeYearTicks(event.detail.target); });
+
 const scenarioForm = document.querySelector("[data-scenario-form]");
 if (scenarioForm) {
   const kind = scenarioForm.querySelector("#kind");
@@ -67,4 +76,34 @@ if (scenarioForm) {
   }
   kind.addEventListener("change", updateScenarioForm);
   updateScenarioForm();
+}
+
+// Tri côté client des tableaux d'effectifs (page affichée uniquement) ; aria-sort reflète l'état.
+for (const table of document.querySelectorAll("table[data-sortable]")) {
+  const headers = Array.from(table.querySelectorAll("thead th[data-sort]"));
+  headers.forEach(function (header, index) {
+    header.setAttribute("tabindex", "0");
+    header.setAttribute("role", "button");
+    const sort = function () {
+      const direction = header.getAttribute("aria-sort") === "ascending" ? "descending" : "ascending";
+      headers.forEach(function (h) { h.removeAttribute("aria-sort"); });
+      header.setAttribute("aria-sort", direction);
+      const numeric = header.dataset.sort === "number";
+      const body = table.tBodies[0];
+      const rows = Array.from(body.rows);
+      const key = function (row) {
+        const cell = row.cells[index];
+        const raw = cell.dataset.value !== undefined ? cell.dataset.value : cell.textContent.trim();
+        return numeric ? parseFloat(raw.replace(/'/g, "")) || 0 : raw.toLocaleLowerCase("fr");
+      };
+      rows.sort(function (a, b) {
+        const x = key(a), y = key(b);
+        const result = numeric ? x - y : x.localeCompare(y, "fr");
+        return direction === "ascending" ? result : -result;
+      });
+      rows.forEach(function (row) { body.appendChild(row); });
+    };
+    header.addEventListener("click", sort);
+    header.addEventListener("keydown", function (event) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); sort(); } });
+  });
 }

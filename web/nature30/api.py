@@ -61,7 +61,7 @@ def call(method, path, params=None, payload=None, token=None):
             if response.status_code == 404:
                 raise APIError(404, "L'élément demandé est introuvable ou inaccessible.")
             if response.status_code == 409 and method == "GET" and path == "/api/v1/projections" and params and "scenario_id" in params:
-                raise APIError(409, "Les sources de ce scénario ont changé ou leur empreinte manque. Recréez le scénario avant de le prévisualiser.")
+                raise APIError(409, "Ce scénario est périmé : les effectifs ou la référence de son département ont changé depuis sa création. Recréez-le depuis la liste des scénarios (bouton « Recréer »).")
             if response.status_code == 409 and method == "POST" and path == "/api/v1/reconciliations/preview":
                 conflicts = _read_conflicts(response)
                 message = ("Les scénarios se chevauchent sur une même personne et un même mois."

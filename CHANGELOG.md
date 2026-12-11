@@ -7,8 +7,21 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Les
 ### Ajouté
 - Documentation utilisateur et opérateur sous `docs/` (installation, guide utilisateur, configuration,
   exploitation, pipeline de données, limites et feuille de route) ; ce journal.
+- Liste des scénarios : période, **impact total CHF**, date de création, numéro ; pastille **Périmé** et bouton
+  **Recréer** (formulaire prérempli) à la place d'une page d'erreur ; `impact_total` et `stale` dans l'API.
+- Publication : impact par scénario approuvé, scénarios périmés grisés, **résumé par département** (référence,
+  projection, écart CHF et %) en tête de la confirmation, détail mensuel repliable.
+- Tableau de bord : axe du graphique resserré sur les valeurs, repères d'année, moyenne mensuelle, écart en %,
+  total en pied de tableau, infobulles MCH2 (nature 30, 301, 305).
+- Effectifs : tri par en-tête de colonne (page affichée) avec `aria-sort`.
+- Message explicite après expiration de session ; `ui_locales=fr` transmis à Keycloak.
 
 ### Modifié
+- **Identité visuelle institutionnelle** issue d'une revue UX par personas : Helvetica/Arial, gris anthracite,
+  accent rouge, angles droits, tableaux denses zébrés, en-tête sur une ligne ; suppression des slogans et
+  sur-titres.
+- Formats suisses : montants arrondis au franc avec séparateur de milliers « ’ » et unité en en-tête
+  (`CHF 1’029’310`), mois abrégés (`janv. 2027`), dates `jj.mm.aaaa`. Les calculs restent au centime.
 - README recentré sur l'essentiel et renvoyant vers `docs/`.
 - `scripts/smoke.py` : `publish_scenarios` suit le flux de publication actuel (sélection → aperçu → confirmation),
   ce qui rétablit `scripts/demo_data.py` et `SMOKE_WORKFLOW=1`.

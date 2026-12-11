@@ -65,7 +65,7 @@ def _golden_date(value):
     return value if parsed.isoformat() == value else None
 
 
-def serialize(s, db):
+def serialize(s, db, source_hashes=None):
     department = db.get(Department, s.department_id)
     if s.target_type == "team":
         target = db.get(Team, s.target_id)
@@ -73,11 +73,20 @@ def serialize(s, db):
     else:
         target = db.get(Employee, s.target_id)
         label = f"{target.name} ({target.matricule})" if target else None
+    # Source snapshot check, cached per department when serializing a page of scenarios.
+    if source_hashes is None:
+        source_hashes = {}
+    if s.department_id not in source_hashes:
+        source_hashes[s.department_id] = scenario_source_hash(db, s.department_id)
+    impacts = s.impacts.values() if isinstance(s.impacts, dict) else ()
+    impact_total = sum((Decimal(m.get("nature30", "0")) + Decimal(m.get("external", "0")) for m in impacts), Decimal("0"))
     return {
         "id": s.id, "department_id": s.department_id, "department_name": department.name if department else None,
         "name": s.name, "reason": s.reason,
         "kind": s.kind, "target_type": s.target_type, "target_id": s.target_id, "target_label": label,
         "start_date": s.start_date, "end_date": s.end_date, "parameters": s.parameters,
+        "impact_total": str(impact_total.quantize(Decimal("0.01"))),
+        "stale": not s.source_hash or s.source_hash != source_hashes[s.department_id],
         "status": s.status, "author": s.author, "author_name": s.author_name,
         "created_at": s.created_at.isoformat(),
         "submitted_at": s.submitted_at.isoformat() if s.submitted_at else None,
@@ -753,7 +762,8 @@ def create_app(config=None):
             return error("invalid pagination", 400)
         offset = int(raw_offset)
         rows = g.db.scalars(query.offset(offset).limit(limit + 1)).all()
-        return jsonify(scenarios=[serialize(s, g.db) for s in rows[:limit]],
+        hashes = {}
+        return jsonify(scenarios=[serialize(s, g.db, hashes) for s in rows[:limit]],
                        next_offset=offset + limit if len(rows) > limit else None)
 
     @app.get("/api/v1/scenarios/<int:scenario_id>")

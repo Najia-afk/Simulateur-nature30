@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Historique des publications{% endblock %}
 {% block content %}
-<div class="page-heading"><div><p class="eyebrow">TRAÇABILITÉ · PUBLICATIONS</p><h1>Ce qui a été publié, et quand.</h1><p class="lead">Chaque publication remplace le jeu précédent pour tous les départements. La plus récente est en tête.</p></div></div>
+<div class="page-heading"><div><h1>Historique des publications</h1><p class="lead">Chaque publication remplace le jeu précédent pour tous les départements ; la plus récente est en tête et reste consultable dans la Vue d'ensemble.</p></div></div>
 <section class="card projection">
   {% if publications %}
   <div class="table-wrap"><table class="list"><caption class="visually-hidden">Historique des publications</caption><thead><tr><th scope="col">Publication</th><th scope="col">Date</th><th scope="col">Scénarios inclus</th></tr></thead><tbody>
-    {% for p in publications %}<tr><th scope="row">Version {{ p.version }}{% if loop.first %} <span class="pill">En vigueur</span>{% endif %}</th><td>{{ p.created_at[8:10] }}.{{ p.created_at[5:7] }}.{{ p.created_at[:4] }} à {{ p.created_at[11:16] }}</td><td>{% if p.scenario_ids %}<ul class="plain">{% for sid in p.scenario_ids %}<li>{{ names.get(sid) or 'Scénario supprimé ou hors périmètre' }}</li>{% endfor %}</ul>{% else %}<span class="subline">Base seule, sans scénario</span>{% endif %}</td></tr>{% endfor %}
+    {% for p in publications %}<tr><th scope="row">Version {{ p.version }}{% if loop.first %} <span class="status status-approved">En vigueur</span>{% endif %}</th><td>{{ p.created_at|date_ch }}</td><td>{% if p.scenario_ids %}<ul class="plain">{% for sid in p.scenario_ids %}<li>{{ names.get(sid) or 'Scénario supprimé ou hors périmètre' }} <span class="subline" style="display:inline">· n° {{ sid }}</span></li>{% endfor %}</ul>{% else %}<span class="subline">Base seule, sans scénario</span>{% endif %}</td></tr>{% endfor %}
   </tbody></table></div>
   {% else %}<div class="empty">Aucune publication pour le moment : les projections affichées sont la référence.</div>{% endif %}
 </section>

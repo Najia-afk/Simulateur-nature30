@@ -1,31 +1,41 @@
 {% extends "base.html" %}
-{% block title %}Confirmer la réconciliation{% endblock %}
+{% block title %}Confirmer la publication{% endblock %}
 {% block content %}
+<div class="page-heading"><div><h1>Confirmer la publication</h1><p class="lead">Cette publication remplace le jeu publié pour tous les départements. Rien n'est publié avant votre confirmation.</p></div></div>
 <section class="card projection">
-  <p class="eyebrow">APERÇU{% if offset %} · PAGE {{ offset // 100 + 1 }}{% endif %}</p>
-  <h1>Vérifier la publication</h1>
-  <p class="notice"><strong>Cette publication remplace le jeu publié pour tous les départements.</strong>
-    Rien ne sera publié avant votre confirmation.</p>
   {% if mode == "base" %}
-  <p><strong>Base seule, sans aucun scénario.</strong></p>
+  <p><strong>Base seule, sans aucun scénario</strong> : la projection publiée redevient la référence.</p>
   {% else %}
-  <h2>Scénarios inclus</h2>
-  <ul>{% for item in selected %}<li>{{ item.name }}{% if item.department_name %} · {{ item.department_name }}{% endif %}</li>{% endfor %}</ul>
+  <h2>Scénarios inclus · {{ selected|length }}</h2>
+  <ul class="plain">{% for item in selected %}<li>{{ item.name }}{% if item.department_name %} · {{ item.department_name }}{% endif %} · n° {{ item.id }}</li>{% endfor %}</ul>
   {% endif %}
-  <h2>Projection composée</h2>
-  {% for projection in projections %}
-  <h3>{{ projection.department.name }}</h3>
-  <div class="table-wrap">
-    <table>
-      <caption class="visually-hidden">Projection mensuelle pour {{ projection.department.name }}</caption>
-      <thead><tr><th scope="col">Mois</th><th scope="col">ETP de référence</th><th scope="col">Base CHF</th><th scope="col">Composé CHF</th><th scope="col">Écart CHF</th></tr></thead>
-      <tbody>{% for month in projection.months %}
-        <tr><th scope="row">{{ month.month }}</th><td>{{ month.baseline_etp }}</td><td>{{ month.baseline|chf }}</td><td>{{ month.scenario|chf }}</td><td>{{ month.delta|chf }}</td></tr>
-      {% endfor %}</tbody>
-    </table>
-  </div>
-  {% endfor %}
-  <form method="post" action="{{ url_for('web.confirm_reconciliation') }}">
+
+  <section>
+    <h2>Résumé par département · {{ total_months if total_months else (summaries[0].months if summaries else 24) }} mois</h2>
+    <div class="table-wrap"><table class="summary-table"><thead><tr><th scope="col">Département</th><th scope="col">ETP de référence</th><th scope="col">Référence CHF</th><th scope="col">Projection CHF</th><th scope="col">Écart CHF</th><th scope="col">Écart %</th></tr></thead>
+      <tbody>{% for row in summaries %}<tr><th scope="row">{{ row.name }}</th><td>{{ row.etp }}</td><td>{{ row.baseline|montant }}</td><td>{{ row.scenario|montant }}</td><td>{{ row.delta|montant }}</td><td>{% if row.baseline %}{{ '%+.2f'|format(row.delta / row.baseline * 100) }} %{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
+      <tfoot><tr><th scope="row">Total</th><td></td><td>{{ total.baseline|montant }}</td><td>{{ total.scenario|montant }}</td><td>{{ total.delta|montant }}</td><td>{% if total.baseline %}{{ '%+.2f'|format(total.delta / total.baseline * 100) }} %{% else %}—{% endif %}</td></tr></tfoot>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Détail mensuel</h2>
+    {% for projection in projections %}
+    <details class="scenario-expand" {% if loop.first %}open{% endif %}><summary>{{ projection.department.name }} · {{ projection.months|length }} mois</summary>
+    <div class="table-wrap">
+      <table>
+        <caption class="visually-hidden">Projection mensuelle pour {{ projection.department.name }}</caption>
+        <thead><tr><th scope="col">Mois</th><th scope="col">ETP de référence</th><th scope="col">Référence CHF</th><th scope="col">Projection CHF</th><th scope="col">Écart CHF</th></tr></thead>
+        <tbody>{% for month in projection.months %}
+          <tr><th scope="row">{{ month.month|mois }}</th><td>{{ month.baseline_etp }}</td><td>{{ month.baseline|montant }}</td><td>{{ month.scenario|montant }}</td><td>{{ month.delta|montant }}</td></tr>
+        {% endfor %}</tbody>
+      </table>
+    </div>
+    </details>
+    {% endfor %}
+  </section>
+
+  <form method="post" action="{{ url_for('web.confirm_reconciliation') }}" class="reconciliation-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="confirm" value="yes">
     <input type="hidden" name="confirmation_id" value="{{ confirmation_id }}">

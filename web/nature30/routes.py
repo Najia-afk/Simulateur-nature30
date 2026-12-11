@@ -3,7 +3,7 @@ import hmac
 import re
 import secrets
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP
 from functools import wraps
 
 from flask import Blueprint, current_app, flash, g, redirect, render_template, request, session, url_for
@@ -24,20 +24,50 @@ SCENARIO_PARAMETERS = {
 }
 
 
+def _francs(value):
+    """Whole francs with the Swiss thousands separator (typographic apostrophe); display only, the API computes in cents."""
+    amount = Decimal(value).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    grouped = f"{abs(int(amount)):,}".replace(",", "\u2019")
+    return ("-" if amount < 0 else "") + grouped
+
+
+@bp.app_template_filter("montant")
+def montant(value):
+    """Amount without unit, for table cells whose header carries « CHF »."""
+    return _francs(value)
+
+
 @bp.app_template_filter("chf")
 def chf(value):
-    # Display only; calculations and rounding are the API's responsibility.
-    # Thousands are grouped with a non-breaking space so an amount never wraps mid-number.
-    return f"{Decimal(value):,.2f}".replace(",", "\u00a0") + " CHF"
+    """Amount with unit for running text: « CHF 1'029'310 »."""
+    return "CHF\u00a0" + _francs(value)
 
 
 MONTHS_FR = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
              "septembre", "octobre", "novembre", "décembre")
+MONTHS_SHORT = ("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
 
 
 @bp.app_template_filter("month_fr")
 def month_fr(value):
     return f"{MONTHS_FR[int(value[5:7]) - 1]} {value[:4]}"
+
+
+@bp.app_template_filter("mois")
+def mois(value):
+    """Short French month label from YYYY-MM or YYYY-MM-DD: « janv. 2027 »."""
+    if not isinstance(value, str) or len(value) < 7 or not value[5:7].isdigit():
+        return value or ""
+    return f"{MONTHS_SHORT[int(value[5:7]) - 1]} {value[:4]}"
+
+
+@bp.app_template_filter("date_ch")
+def date_ch(value):
+    """ISO date or timestamp to the Swiss jj.mm.aaaa form (with hh:mm when a time is present)."""
+    if not isinstance(value, str) or len(value) < 10:
+        return value or ""
+    text = f"{value[8:10]}.{value[5:7]}.{value[:4]}"
+    return text + (f" à {value[11:16]}" if len(value) >= 16 and value[10] == "T" else "")
 
 
 def projection_summary(result):
@@ -46,14 +76,19 @@ def projection_summary(result):
     months = result["months"]
     baseline = sum((Decimal(row["baseline"]) for row in months), Decimal("0"))
     projected = sum((Decimal(row["scenario"]) for row in months), Decimal("0"))
-    maximum = max(Decimal(row[field]) for row in months for field in ("baseline", "scenario"))
-    minimum = min(Decimal("0"), *(Decimal(row[field]) for row in months for field in ("baseline", "scenario")))
-    span = maximum - minimum
+    values = [Decimal(row[field]) for row in months for field in ("baseline", "scenario")]
+    highest, lowest = max(values), min(values)
+    # Zoom the vertical axis on the data (8 % margin) instead of starting at zero: a 1 % variation
+    # must be visible to a controller. Whole-franc bounds keep the axis labels readable.
+    margin = (highest - lowest) * Decimal("0.08") if highest != lowest else max(abs(highest) * Decimal("0.01"), Decimal("1"))
+    floor = (lowest - margin).quantize(Decimal("1"), rounding=ROUND_FLOOR)
+    ceiling = (highest + margin).quantize(Decimal("1"), rounding=ROUND_CEILING)
+    span = ceiling - floor
 
     def points(field):
         return " ".join(
             f"{(index * 100 / max(len(months) - 1, 1)):.2f},"
-            f"{(90 - float((Decimal(row[field]) - minimum) / span) * 80) if span else 90:.2f}"
+            f"{(90 - float((Decimal(row[field]) - floor) / span) * 80) if span else 90:.2f}"
             for index, row in enumerate(months)
         )
 
@@ -63,16 +98,38 @@ def projection_summary(result):
         "delta": projected - baseline,
         "nature30": sum((Decimal(row["baseline_nature30"]) + Decimal(row["delta_nature30"]) for row in months), Decimal("0")),
         "external": sum((Decimal(row["baseline_external"]) + Decimal(row["delta_external"]) for row in months), Decimal("0")),
-        "minimum": minimum,
-        "maximum": maximum,
+        "minimum": floor,
+        "maximum": ceiling,
+        "middle": ((floor + ceiling) / 2).quantize(Decimal("1")),
         "baseline_points": points("baseline"),
         "scenario_points": points("scenario"),
+        "year_ticks": [(f"{index * 100 / max(len(months) - 1, 1):.2f}", str(row.get("month", ""))[:4])
+                       for index, row in enumerate(months) if str(row.get("month", "")).endswith("-01")],
+        "months_count": len(months),
+        "first_month": months[0].get("month", ""),
+        "last_month": months[-1].get("month", ""),
     }
+    summary["monthly_average"] = (projected / len(months)).quantize(Decimal("0.01"))
     # Display split of the personnel total: gross salaries (account 301) and employer charges (305).
     coefficient = Decimal(str(result.get("charges_coefficient") or "1.20"))
     summary["salaries"] = (summary["nature30"] / coefficient).quantize(Decimal("0.01"))
     summary["social_charges"] = summary["nature30"] - summary["salaries"]
     return summary
+
+
+def department_summaries(projections):
+    """Per-department totals over the horizon for the publication confirmation page."""
+    rows = []
+    for projection in projections:
+        months = projection["months"]
+        baseline = sum((Decimal(m["baseline"]) for m in months), Decimal("0"))
+        delta = sum((Decimal(m["delta"]) for m in months), Decimal("0"))
+        rows.append({"name": projection["department"]["name"], "baseline": baseline, "delta": delta,
+                     "scenario": baseline + delta, "months": len(months),
+                     "etp": Decimal(months[0]["baseline_etp"]) if months else Decimal("0")})
+    total = {"baseline": sum((r["baseline"] for r in rows), Decimal("0")), "delta": sum((r["delta"] for r in rows), Decimal("0"))}
+    total["scenario"] = total["baseline"] + total["delta"]
+    return rows, total
 
 
 def _end_persona():
@@ -116,9 +173,12 @@ def authenticated(view):
             if session.get("origin") and _restore_origin():
                 flash("Le compte simulé a expiré : vous êtes revenu à l'administrateur.")
                 return redirect(url_for("web.roles"))
+            had_session = bool(session.get("access_token"))
             session.clear()
             if request.headers.get("HX-Request") == "true":
                 return render_template("_projection_error.html", message="Votre session a expiré. Reconnectez-vous."), 401
+            if had_session:
+                flash("Votre session a expiré après 30 minutes d'inactivité. Reconnectez-vous pour continuer.")
             return redirect(url_for("web.login"))
         return view(*args, **kwargs)
     return wrapped
@@ -204,7 +264,8 @@ def start_login():
     session.clear()
     session.rotate()
     try:
-        return provider().authorize_redirect(current_app.config["OIDC_REDIRECT_URI"])
+        # ui_locales: the identity provider shows its login page in the application's language.
+        return provider().authorize_redirect(current_app.config["OIDC_REDIRECT_URI"], ui_locales="fr")
     except Exception:
         return render_template("error.html", status=503, message="Le service de connexion est indisponible. Réessayez plus tard."), 503
 
@@ -595,10 +656,13 @@ def _reconciliation_page(offset):
                 or not isinstance(name, str) or not name.strip() or scenario_id in seen):
             raise api.APIError(502, "La liste des scénarios approuvés est invalide.")
         seen.add(scenario_id)
+        impact = item.get("impact_total")
         approved.append({"id": scenario_id, "name": name,
                          "department_name": item.get("department_name") if isinstance(item.get("department_name"), str) else None,
                          "target_label": item.get("target_label") if isinstance(item.get("target_label"), str) else None,
-                         "author_name": item.get("author_name") if isinstance(item.get("author_name"), str) else None})
+                         "author_name": item.get("author_name") if isinstance(item.get("author_name"), str) else None,
+                         "impact_total": impact if isinstance(impact, str) and re.fullmatch(r"-?\d+(?:\.\d+)?", impact) else None,
+                         "stale": item.get("stale") is True})
     if len(items) > 100 or (next_offset is not None and
                             (type(next_offset) is not int or next_offset != offset + 100
                              or next_offset > 9999999)):
@@ -617,7 +681,7 @@ def _reconciliation_stack():
             or any(not isinstance(item, dict) or type(item.get("id")) is not int
                    or not 0 < item["id"] <= 2147483647
                    or any(item.get(field) is not None and not isinstance(item.get(field), str)
-                          for field in ("name", "department_name", "target_label", "author_name"))
+                          for field in ("name", "department_name", "target_label", "author_name", "impact_total"))
                    for item in items)
             or len(set(ids)) != len(ids) or sorted(item_ids) != sorted(ids)
             or len(item_ids) != len(items)):
@@ -720,9 +784,10 @@ def prepare_reconciliation():
         "offset": offset, "mode": mode, "ids": ids, "stack_ids": stack_ids,
         "preview": preview, "confirmation_id": confirmation_id,
     }
+    summaries, total = department_summaries(preview["projections"])
     return render_template("reconciliation_confirm.html", offset=offset, mode=mode,
                            selected=preview["scenarios"], projections=preview["projections"],
-                           confirmation_id=confirmation_id)
+                           summaries=summaries, total=total, confirmation_id=confirmation_id)
 
 
 @bp.post("/reconciliations/confirm")

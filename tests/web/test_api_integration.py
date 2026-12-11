@@ -100,9 +100,9 @@ def test_real_api_scenario_create_preview_and_isolation(store, monkeypatch, kind
                            headers={"Referer": "https://web.example/scenarios/new"})
     assert created.status_code == 302
     preview = manager.get(created.location, base_url="https://web.example")
-    assert preview.status_code == 200 and b"2026-01" in preview.data
+    assert preview.status_code == 200 and "janv. 2026".encode() in preview.data
     if kind == "recruitment":
-        assert b"4\xc2\xa0954.84 CHF" in preview.data
+        assert "4\u2019955</td>".encode() in preview.data  # 4 954.84 shown rounded to the franc
         headers = {"Referer": "https://web.example/scenarios"}
         submit = manager.post("/scenarios/1/submit", data={"csrf_token": csrf}, headers=headers, base_url="https://web.example")
         assert submit.status_code == 200 and b"Renfort" in submit.data

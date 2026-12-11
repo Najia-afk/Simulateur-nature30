@@ -222,8 +222,8 @@ def test_staff_page_shows_pay_retirement_exposure_and_creation_link(make_app, mo
     monkeypatch.setattr(api, "employees", lambda department_id, **kwargs: STAFF)
     login_as(client, "t")
     page = client.get("/effectifs", base_url="https://web.example").get_data(as_text=True)
-    assert "N30-0102" in page and "96\u00a0000.00 CHF" in page          # 8 000 x 12 retiring cost
-    assert "1 départ à la retraite" in page and "janvier 2000" in page
+    assert "N30-0102" in page and "CHF\u00a096\u2019000" in page          # 8 000 x 12 retiring cost, whole francs
+    assert "1 départ à la retraite" in page and "janv. 2000" in page
     assert "Créer le scénario" in page and "kind=retirement" in page
     assert "employee%3A102" in page or "employee:102" in page
     assert "Rechercher une personne" in page and 'name="search"' in page
@@ -301,7 +301,7 @@ def test_publication_history_lists_scenario_names(make_app, monkeypatch):
     login_as(client, "t")
     page = client.get("/publications", base_url="https://web.example").get_data(as_text=True)
     assert "Renfort comptable" in page and "En vigueur" in page and "Base seule" in page
-    assert "n° 7" not in page
+    assert "n° 7" in page  # the scenario number stays visible next to its name for traceability
 
 
 def test_dashboard_splits_personnel_cost_into_salaries_and_charges():

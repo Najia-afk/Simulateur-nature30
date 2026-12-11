@@ -1,41 +1,44 @@
 <section id="projection" class="projection-content" aria-live="polite">
   {% if result %}
   <div class="context-bar">
-    <div><span class="context-icon" aria-hidden="true">◈</span><span><small>VOTRE PÉRIMÈTRE</small><strong>{{ result.department.name }}</strong></span></div>
-    <span class="pill">{% if scenario_id is defined %}Aperçu non publié{% elif result.publication %}Publication · version {{ result.publication.version }}{% else %}Projection de référence{% endif %}</span>
-    {% if scenario_id is not defined and result.publication and result.publication.baseline_current is sameas false %}<span class="pill pill-warning" role="status">Référence modifiée depuis cette publication : les effectifs ont changé, une nouvelle publication est nécessaire.</span>{% endif %}
+    <div><span><small>Département</small><strong>{{ result.department.name }}</strong></span>
+      {% if summary %}<span><small>Période</small><strong>{{ summary.first_month|mois }} – {{ summary.last_month|mois }}</strong></span>{% endif %}</div>
+    <div><span class="pill">{% if scenario_id is defined %}Aperçu non publié{% elif result.publication %}Publication · version {{ result.publication.version }}{% else %}Projection de référence (aucune publication){% endif %}</span>
+    {% if scenario_id is not defined and result.publication and result.publication.baseline_current is sameas false %}<span class="pill pill-warning" role="status">Référence modifiée depuis cette publication : les effectifs ont changé, une nouvelle publication est nécessaire.</span>{% endif %}</div>
   </div>
   {% if summary %}
   <div class="metrics" aria-label="Synthèse sur la période affichée">
-    <article class="metric card"><span class="metric-label">Coût de référence <span aria-hidden="true">↗</span></span><strong>{{ summary.baseline|chf }}</strong><span>Somme sur {{ result.months|length }} mois</span></article>
-    <article class="metric card"><span class="metric-label">Total combiné projeté <span aria-hidden="true">◈</span></span><strong>{{ summary.projected|chf }}</strong><span>Nature 30 et prestations externes</span></article>
-    <article class="metric card"><span class="metric-label">Écart total <span aria-hidden="true">↔</span></span><strong class="{% if summary.delta > 0 %}delta-up{% elif summary.delta < 0 %}delta-down{% endif %}">{{ summary.delta|chf }}</strong><span>Projection moins référence</span></article>
+    <article class="metric card"><span class="metric-label"><abbr title="Somme des coûts employeur des membres du département, identique chaque mois : ni réalisé, ni budget voté">Référence</abbr> · {{ summary.months_count }} mois</span><strong>{{ summary.baseline|chf }}</strong><span>{{ (summary.baseline / summary.months_count)|chf }} par mois</span></article>
+    <article class="metric card"><span class="metric-label">Projection · {{ summary.months_count }} mois</span><strong>{{ summary.projected|chf }}</strong><span>{{ summary.monthly_average|chf }} par mois en moyenne</span></article>
+    <article class="metric card"><span class="metric-label">Écart projection − référence</span><strong class="{% if summary.delta > 0 %}delta-up{% elif summary.delta < 0 %}delta-down{% endif %}">{{ summary.delta|chf }}</strong><span>{% if summary.baseline %}{{ '%+.2f'|format(summary.delta / summary.baseline * 100) }} % de la référence{% else %}—{% endif %}</span></article>
   </div>
   <div class="card projection">
-    <div class="section-heading"><div><p class="eyebrow">COMPOSITION DU TOTAL</p><h2>Charges par nature</h2><p>Sommes sur {{ result.months|length }} mois, du {{ result.months[0].month }} au {{ result.months[-1].month }}.</p></div></div>
-    <div class="category-totals"><div><span>Nature 30 · personnel</span><strong>{{ summary.nature30|chf }}</strong><small>dont salaires bruts (compte 301) {{ summary.salaries|chf }} · charges patronales (305) {{ summary.social_charges|chf }}</small></div><div><span>Hors nature 30 · prestations externes</span><strong>{{ summary.external|chf }}</strong></div></div>
-    <p class="notice">Données fictives : aucune base de prestations externes n'est connue dans cette démo ; seuls les impacts de scénarios externes sont ajoutés. Il ne s'agit ni d'un réalisé ni d'un calcul de paie.</p>
+    <h2>Charges par nature · {{ summary.months_count }} mois</h2>
+    <div class="category-totals"><div><span><abbr title="Groupe 30 du plan comptable MCH2 : charges de personnel">Nature 30</abbr> · personnel</span><strong>{{ summary.nature30|chf }}</strong><small>dont salaires bruts (<abbr title="Compte MCH2 301 : salaires du personnel administratif et d'exploitation">301</abbr>) {{ summary.salaries|chf }} · cotisations de l'employeur (<abbr title="Compte MCH2 305 : AVS/AI/APG/AC, caisse de pension, LAA, allocations familiales">305</abbr>) {{ summary.social_charges|chf }}, répartition indicative au coefficient {{ result.charges_coefficient or '1.20' }}</small></div><div><span>Hors nature 30 · prestations externes</span><strong>{{ summary.external|chf }}</strong><small>Impact des scénarios « prestation externe » uniquement ; aucune base de référence externe.</small></div></div>
   </div>
   <div class="card chart-card">
-    <div class="section-heading"><div><p class="eyebrow">ÉVOLUTION MENSUELLE</p><h2>La trajectoire en un coup d'œil</h2><p>Charges mensuelles · CHF · {{ result.months[0].month }} à {{ result.months[-1].month }}</p></div><span class="pill">{{ result.months|length }} mois</span></div>
-    <div class="chart-legend"><span><i class="legend-base"></i> Référence</span><span><i class="legend-scenario"></i> Total combiné projeté</span></div>
+    <div class="section-heading"><div><h2>Évolution mensuelle</h2><p>CHF par mois · {{ summary.first_month|mois }} – {{ summary.last_month|mois }} · axe resserré sur les valeurs (ne part pas de zéro)</p></div></div>
+    <div class="chart-legend"><span><i class="legend-base"></i> Référence</span><span><i class="legend-scenario"></i> Projection</span></div>
     <div class="chart-frame">
-      <div class="chart-axis" aria-hidden="true"><span>{{ summary.maximum|chf }}</span><span>{{ summary.minimum|chf }}</span></div>
+      <div class="chart-axis" aria-hidden="true"><span>{{ summary.maximum|montant }}</span><span>{{ summary.middle|montant }}</span><span>{{ summary.minimum|montant }}</span></div>
       <div class="chart-wrap">
-        <svg class="chart" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Évolution mensuelle des charges. Les montants précis sont disponibles dans le tableau ci-dessous.">
+        <svg class="chart" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Évolution mensuelle de la référence et de la projection. Les montants précis sont disponibles dans le tableau ci-dessous.">
           <line x1="0" y1="10" x2="100" y2="10" class="chart-grid"/><line x1="0" y1="50" x2="100" y2="50" class="chart-grid"/><line x1="0" y1="90" x2="100" y2="90" class="chart-grid"/>
+          {% for x, _year in summary.year_ticks %}<line x1="{{ x }}" y1="10" x2="{{ x }}" y2="90" class="chart-tick"/>{% endfor %}
           <polyline points="{{ summary.baseline_points }}" class="chart-line chart-baseline"/>
           <polyline points="{{ summary.scenario_points }}" class="chart-line chart-scenario"/>
         </svg>
+        <div class="chart-years" aria-hidden="true">{% for x, year in summary.year_ticks %}<span data-x="{{ x }}">{{ year }}</span>{% endfor %}</div>
       </div>
     </div>
-    <div class="chart-labels"><span>{{ result.months[0].month }}</span><span>{{ result.months[-1].month }}</span></div>
   </div>
   <div class="card projection">
-    <div class="section-heading"><div><p class="eyebrow">DANS LE DÉTAIL</p><h2>Ventilation mensuelle</h2><p>Les montants exacts, mois par mois.</p></div></div>
-    <div class="table-wrap"><table><thead><tr><th scope="col">Mois</th><th scope="col">Référence</th><th scope="col">Nature 30</th><th scope="col">Prestations externes</th><th scope="col">Total combiné</th><th scope="col">Écart</th></tr></thead>
-      <tbody>{% for row in result.months %}<tr><th scope="row">{{ row.month }}</th><td>{{ row.baseline|chf }}</td><td>{{ (row.baseline_nature30 + row.delta_nature30)|chf }}</td><td>{{ (row.baseline_external + row.delta_external)|chf }}</td><td>{{ row.scenario|chf }}</td><td class="{% if row.delta > 0 %}delta-up{% elif row.delta < 0 %}delta-down{% endif %}">{{ row.delta|chf }}</td></tr>{% endfor %}</tbody>
+    <h2>Ventilation mensuelle</h2>
+    <div class="table-wrap"><table><thead><tr><th scope="col">Mois</th><th scope="col">Référence CHF</th><th scope="col">Nature 30 CHF</th><th scope="col">Prestations externes CHF</th><th scope="col">Projection CHF</th><th scope="col">Écart CHF</th></tr></thead>
+      <tbody>{% for row in result.months %}<tr><th scope="row">{{ row.month|mois }}</th><td>{{ row.baseline|montant }}</td><td>{{ (row.baseline_nature30 + row.delta_nature30)|montant }}</td><td>{{ (row.baseline_external + row.delta_external)|montant }}</td><td>{{ row.scenario|montant }}</td><td class="{% if row.delta > 0 %}delta-up{% elif row.delta < 0 %}delta-down{% endif %}">{{ row.delta|montant }}</td></tr>{% endfor %}</tbody>
+      <tfoot><tr><th scope="row">Total {{ summary.months_count }} mois</th><td>{{ summary.baseline|montant }}</td><td>{{ summary.nature30|montant }}</td><td>{{ summary.external|montant }}</td><td>{{ summary.projected|montant }}</td><td>{{ summary.delta|montant }}</td></tr></tfoot>
     </table></div>
+    <p class="notice">Montants arrondis au franc ; les calculs sont effectués au centime (prorata des jours calendaires pour les mois partiels). Données fictives : ni réalisé, ni budget voté, ni calcul de paie.</p>
   </div>
   {% else %}<div class="card empty">Aucune projection disponible pour ce département.</div>{% endif %}
   {% else %}<div class="card empty"><h2>Aucun département disponible</h2><p>Le service ne retourne aucun département pour votre compte.</p></div>{% endif %}

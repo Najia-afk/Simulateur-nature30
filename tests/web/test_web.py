@@ -98,6 +98,7 @@ def complete_login(client, oidc):
     assert response.status_code == 302
     query = parse_qs(urlparse(response.location).query)
     assert query["code_challenge_method"] == ["S256"]
+    assert query["ui_locales"] == ["fr"]  # the identity provider's login page follows the application language
     oidc["nonce"], oidc["challenge"] = query["nonce"][0], query["code_challenge"][0]
     return client.get("/auth/callback", query_string={"code": "code", "state": query["state"][0]}, base_url="https://web.example")
 
@@ -216,7 +217,7 @@ def test_api_is_authoritative_per_request_and_fragment_isolation(app, monkeypatc
     auth_session(manager, "manager")
     auth_session(colleague, "colleague")
     good = manager.get("/", base_url="https://web.example")
-    assert good.status_code == 200 and b"100.25 CHF" in good.data
+    assert good.status_code == 200 and "CHF\u00a0100".encode() in good.data
     assert b"manager" not in good.data
     bad = manager.get("/?department_id=rh", headers={"HX-Request": "true"}, base_url="https://web.example")
     assert bad.status_code == 403 and b"secret outside scope" not in bad.data and b"100.25" not in bad.data
@@ -244,11 +245,12 @@ def test_dashboard_summarizes_the_authorized_months_and_handles_zero_values(app,
     auth_session(client, "manager")
     response = client.get("/", base_url="https://web.example", headers={"HX-Request": "true"})
     assert response.status_code == 200
-    assert b"100.25 CHF" in response.data
-    assert b"110.25 CHF" in response.data
-    assert b"10.00 CHF" in response.data
-    assert b"105.25 CHF" in response.data and b"5.00 CHF" in response.data
-    assert b"2027-01" in response.data and b"2027-02" in response.data
+    # Aggregates are shown in whole francs with the Swiss apostrophe grouping and the unit in front.
+    assert "CHF\u00a0100".encode() in response.data          # reference 100.25 -> 100
+    assert "CHF\u00a0110".encode() in response.data          # projection 110.25 -> 110
+    assert "CHF\u00a010".encode() in response.data           # delta
+    assert "CHF\u00a0105".encode() in response.data and "CHF\u00a05".encode() in response.data
+    assert "janv. 2027".encode() in response.data and "févr. 2027".encode() in response.data
     points = re.findall(rb'<polyline points="([^"]+)"', response.data)
     assert len(points) == 2
     assert all(re.fullmatch(rb"\d+\.\d+,\d+\.\d+( \d+\.\d+,\d+\.\d+)*", value) for value in points)
@@ -258,7 +260,8 @@ def test_dashboard_summarizes_the_authorized_months_and_handles_zero_values(app,
                     "baseline_nature30": 0, "baseline_external": 0, "delta_nature30": 0, "delta_external": 0}],
     })
     zero = client.get("/", base_url="https://web.example", headers={"HX-Request": "true"})
-    assert zero.status_code == 200 and b'points="0.00,90.00"' in zero.data
+    # A flat series is centred on a symmetric axis instead of lying on the bottom gridline.
+    assert zero.status_code == 200 and b'points="0.00,50.00"' in zero.data
 
 
 def test_projection_rejects_inconsistent_nature_breakdown(app, monkeypatch):
@@ -331,7 +334,7 @@ def test_scenario_actions_confirm_and_forward_identity(app, monkeypatch):
     assert rejected.status_code == 400 and not calls
     assert "Indiquez le motif du refus." in rejected.get_data(as_text=True)
     approval = client.post("/scenarios/7/decision", data={"csrf_token": token, "decision": "approve"}, headers=headers, base_url="https://web.example")
-    assert approval.status_code == 200 and b"Projet" in approval.data and b"20.00 CHF" in approval.data
+    assert approval.status_code == 200 and b"Projet" in approval.data and "CHF\u00a020".encode() in approval.data
     assert "Besoin fictif" in approval.get_data(as_text=True) and not calls
     confirmation = client.post("/scenarios/7/decision", data={"csrf_token": token, "decision": "reject", "reason": "À revoir"}, headers=headers, base_url="https://web.example")
     assert confirmation.status_code == 200 and not calls
@@ -402,7 +405,7 @@ def test_creation_and_preview_use_api_contract(app, monkeypatch, kind, target, p
     result = client.post("/scenarios/new", data=fields, base_url="https://web.example", headers={"Referer": "https://web.example/scenarios/new"})
     assert result.status_code == 302 and result.location.endswith("/scenarios/7/preview?department_id=1")
     preview = client.get(result.location, base_url="https://web.example")
-    assert preview.status_code == 200 and b"120.00 CHF" in preview.data and b"manager-token" not in preview.data
+    assert preview.status_code == 200 and "CHF\u00a0120".encode() in preview.data and b"manager-token" not in preview.data
     assert "Aperçu non publié" in preview.get_data(as_text=True)
     assert "Projection de référence" not in preview.get_data(as_text=True)
     assert all(call[2]["allow_redirects"] is False for call in calls)
