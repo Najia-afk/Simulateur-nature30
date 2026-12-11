@@ -192,13 +192,24 @@ def decide_scenario(s, sid, decision, reason):
 
 
 def publish_scenarios(s, ids):
-    form = form_for(s.get(ORIGIN + "/reconciliations", timeout=20), "/reconciliations/prepare")
-    data = dict(form["inputs"], mode="scenarios" if ids else "base", scenario_id=list(ids))
+    """Drive the real Finance flow: select across pages, preview the composition, then confirm."""
+    page = s.get(ORIGIN + "/reconciliations", timeout=20)
+    if ids:
+        form = form_for(page, "/reconciliations/stack")
+        selection = {k: v for k, v in form["inputs"].items() if k in ("csrf_token", "offset")}
+        r = s.post(ORIGIN + "/reconciliations/stack", data=dict(selection, scenario_id=list(ids)), timeout=20)
+        if r.status_code != 200:
+            return r
+        page = r
+    form = form_for(page, "/reconciliations/prepare")
+    data = {k: v for k, v in form["inputs"].items() if k in ("csrf_token", "offset")}
+    data["mode"] = "scenarios" if ids else "base"
     r = s.post(ORIGIN + "/reconciliations/prepare", data=data, timeout=20)
     if r.status_code != 200:
         return r
     form = form_for(r, "/reconciliations/confirm")
-    return s.post(ORIGIN + "/reconciliations/confirm", data=dict(form["inputs"], **data, confirm="yes"), timeout=30)
+    confirmation = {k: v for k, v in form["inputs"].items() if k in ("csrf_token", "confirmation_id")}
+    return s.post(ORIGIN + "/reconciliations/confirm", data=dict(confirmation, confirm="yes"), timeout=30)
 
 
 def workflow(sessions):
