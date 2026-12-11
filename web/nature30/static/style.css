@@ -61,7 +61,8 @@ h2 { font-size: 1.25rem; letter-spacing: -.03em; margin-bottom: .5rem; }
 .filters p, .section-heading p { color: #52675f; font-size: .82rem; margin-bottom: 0; }
 .field label { display: block; color: #566d64; font-size: .76rem; font-weight: 700; margin-bottom: .5rem; }
 select { border: 1px solid #dce8e1; border-radius: 9px; background: #fff; padding: .8rem; min-width: 220px; color: #244b3e; }
-.projection-content { display: grid; gap: 1.15rem; }
+.projection-content { display: grid; gap: 1.15rem; grid-template-columns: minmax(0, 1fr); }
+.projection-content > * { min-width: 0; }
 .context-bar, .context-bar > div { display: flex; align-items: center; gap: .8rem; }
 .context-bar { justify-content: space-between; padding: .1rem 0 .25rem; }
 .context-icon { display: grid; place-items: center; width: 40px; height: 40px; color: #328d6d; background: #e5f3eb; border-radius: 11px; font-size: 1.2rem; }

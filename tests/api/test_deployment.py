@@ -55,6 +55,18 @@ def test_offline_migration_does_not_write_password(monkeypatch):
     assert PASSWORD not in output.getvalue()
 
 
+def test_caddy_publishes_only_the_governed_import_route_of_the_api():
+    """The API stays private except POST /api/v1/roster/import from ADMIN_ALLOWED_IPS (scripts/import_golden.py)."""
+    caddyfile = Path("deploy") / "Caddyfile"
+    text = caddyfile.read_text(encoding="utf-8")
+    golden = text[text.index("@golden_import {"):text.index("handle @golden_import")]
+    assert "method POST" in golden and "path /api/v1/roster/import" in golden
+    assert "remote_ip {$ADMIN_ALLOWED_IPS}" in golden
+    api_block = text[text.index("@api path /api /api/*"):text.index("handle {")]
+    assert "respond 404" in api_block
+    assert text.index("handle @golden_import") < text.index("@api path /api /api/*") < text.index("reverse_proxy web:8000")
+
+
 @pytest.mark.parametrize(("exception", "category"), [
     (RuntimeError("sensitive payload / fake token"), "application"),
     (SQLAlchemyError("sensitive payload / fake token"), "database"),

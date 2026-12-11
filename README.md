@@ -162,6 +162,11 @@ Run the bounded Windows Docker demo from the repository root:
 .\scripts\run_demo_elt.ps1
 ```
 
+On a Linux host, create the output directory first so that the non-root pipeline (UID 10001) can write to it
+(Docker would otherwise create the bind mount as root): `mkdir -p .test-data/demo && chmod 0777 .test-data/demo`
+(same for `.test-data/elt-lock` with the `elt` profile), then run the two Compose commands of the script with
+`NATURE30_SILVER_PASSWORD` set in the environment.
+
 It generates a one-run-only Silver password in the process environment, starts only the isolated `silver-demo`
 dependency and `pipeline-demo` one-shot service, then stops Silver. Silver is on an internal network unavailable
 to the Nature 30 app and uses a memory-backed temporary filesystem; it is not persisted. The pipeline has 0.75
@@ -171,8 +176,11 @@ by the pipeline.
 
 To push reviewed Golden data into the application, use an existing short-lived Bearer token for the `hr` role.
 The importer reads the manifest and NDJSON, then makes one authenticated request to
-`POST /api/v1/roster/import`; it never opens a database connection. Supply the token only through the process
-environment (never a command argument or config file):
+`POST /api/v1/roster/import`; it never opens a database connection. The API is otherwise not published: Caddy
+forwards **only** this route, **only** from `ADMIN_ALLOWED_IPS` (same policy as the Keycloak console), and the API
+still verifies the HR token. In demo mode the token can be obtained with the password grant of the `nature30-demo`
+client; for a real deployment, provision a dedicated confidential Keycloak client with the `hr` role instead.
+Supply the token only through the process environment (never a command argument or config file):
 
 ```powershell
 $env:NATURE30_API_URL = "https://nature30.example.org"

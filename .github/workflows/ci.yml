@@ -71,6 +71,9 @@ jobs:
           persist-credentials: false
       - name: Create isolated ephemeral demo credentials
         run: python scripts/init_env.py --host nature30.example.invalid --no-demo
+      # The pipeline runs as UID 10001; a bind-mount directory auto-created by Docker would belong to root.
+      - name: Prepare writable Golden output directory
+        run: mkdir -p .test-data/demo && chmod 0777 .test-data/demo
       - name: Run the opt-in PostgreSQL/ADBC/Arrow/dbt pipeline
         run: docker compose --profile elt-demo run --build --rm pipeline-demo
       - name: Verify the Golden contract

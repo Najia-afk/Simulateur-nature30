@@ -124,12 +124,15 @@ source, operations) rated the repository **demonstration-ready**. Fixed in the s
 |---|---|
 | 🔴 Golden import rewrote `employees` but not `baseline`: every preview/publication then failed with 409 and all drafts went stale | `api/baseline.py` recomputes the reference of changed departments inside the import transaction (audit `baseline.refresh`); `GoldenImportRun.source_hash` persisted (migration 0005); `publication.baseline_current` flag and dashboard notice when a publication predates a roster change |
 | 🟠 `compose.yaml` required `NATURE30_SILVER_PASSWORD` outside the `elt-demo` profile, breaking `docker compose up` on existing deployments | Variable now optional; PostgreSQL fails closed if the profile is started without it |
+| 🟠 The documented `import_golden.py` command could not reach the API: Caddy routed `/api/*` to the web front (404); the tool's only test mocked `urlopen` | Caddy forwards exactly `POST /api/v1/roster/import` from `ADMIN_ALLOWED_IPS` to the API, every other `/api` path answers 404 (pinned by `tests/api/test_deployment.py`); verified end-to-end on the Docker stack |
+| 🟠 On PostgreSQL the import failed with HTTP 500 after 100 rows: the seed inserts explicit ids (101…, 201…, 301…) and never moved the `employees` sequence, so new rows collided with id 101; SQLite tests could not see it | `align_sequences` in `api/seed.py` and migration `0006`; 300-row import verified on the Docker stack (349 people, baselines = Σ costs) |
+| 🟡 First hosted CI run: the Silver-to-Golden job failed with `PermissionError` because Docker on Linux creates the `.test-data/demo` bind mount as root while the pipeline runs as UID 10001 (never seen on Windows) | Workflow pre-creates a writable directory; README documents the Linux prerequisite |
 | 🟠 No licence / governance files | `LICENSE` (Apache-2.0), `NOTICE`, `SECURITY.md`, `CONTRIBUTING.md` |
 | 🟡 Logout left the Keycloak SSO session open | RP-initiated logout with `id_token_hint` and return to `/login` |
 | 🟡 Demo impersonation absent from the durable audit | `POST /api/v1/identity/simulations` (`identity.simulate` / `identity.restore` under the admin's subject); a switch that cannot be audited is cancelled |
 | 🟡 Manifest `quality_checks` were constant zeros | Measured per-rule counts from `demo_roster_quality` |
 | 🟡 Retirement scenarios accepted a mid-month start, contrary to the specification | API and form enforce the 1st of the month |
-| ⚪ Liveness-only healthcheck, empty-database publish returned 500, dead JavaScript | `/ready` with `SELECT 1` (Compose healthcheck), 409 with guidance, removed |
+| ⚪ Liveness-only healthcheck, empty-database publish returned 500, dead JavaScript, dashboard overflowed at 375 px | `/ready` with `SELECT 1` (Compose healthcheck), 409 with guidance, removed, grid track `minmax(0, 1fr)` so the monthly table scrolls inside its card |
 | Documentation | AVS 21 cohorts, employer-charge components (2026), MCH2 305 sub-accounts, LIPAD/RIPAD status, eCH-0059 and Romansh scope |
 
 Remaining backlog from the review, in dependency order: organisation profile (charges by year, reference-age rule,

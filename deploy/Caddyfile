@@ -30,6 +30,25 @@
 		reverse_proxy keycloak:8080
 	}
 
+	# The API is not published, with one governed exception: the HR Golden import (scripts/import_golden.py)
+	# from the same trusted networks as the Keycloak console. Every other /api path stays unreachable;
+	# the API still requires a valid HR Bearer token.
+	@golden_import {
+		method POST
+		path /api/v1/roster/import
+		remote_ip {$ADMIN_ALLOWED_IPS}
+	}
+	handle @golden_import {
+		request_body {
+			max_size 8MB
+		}
+		reverse_proxy api:8000
+	}
+	@api path /api /api/*
+	handle @api {
+		respond 404
+	}
+
 	handle {
 		reverse_proxy web:8000
 	}
