@@ -262,6 +262,8 @@ def test_dashboard_summarizes_the_authorized_months_and_handles_zero_values(app,
     assert "CHF\u00a010".encode() in response.data           # delta
     assert "CHF\u00a0105".encode() in response.data and "CHF\u00a05".encode() in response.data
     assert "janv. 2027".encode() in response.data and "févr. 2027".encode() in response.data
+    # Ratios use the Swiss-French comma decimal and an explicit sign: 10 / 100.25 = +9.98 %.
+    assert "+9,98\u00a0% de la référence".encode() in response.data
     points = re.findall(rb'<polyline points="([^"]+)"', response.data)
     assert len(points) == 2
     assert all(re.fullmatch(rb"\d+\.\d+,\d+\.\d+( \d+\.\d+,\d+\.\d+)*", value) for value in points)

@@ -43,6 +43,14 @@ def chf(value):
     return "CHF\u00a0" + _francs(value)
 
 
+@bp.app_template_filter("pourcent")
+def pourcent(part, whole):
+    """Signed ratio in Swiss-French notation (comma decimal): « -1,34 % » ; « — » when the base is zero."""
+    if not whole:
+        return "—"
+    return f"{Decimal(part) / Decimal(whole) * 100:+.2f}".replace(".", ",") + "\u00a0%"
+
+
 MONTHS_FR = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
              "septembre", "octobre", "novembre", "décembre")
 MONTHS_SHORT = ("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")

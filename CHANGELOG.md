@@ -26,7 +26,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Les
   accent rouge, angles droits, tableaux denses zébrés, en-tête sur une ligne ; suppression des slogans et
   sur-titres.
 - Formats suisses : montants arrondis au franc avec séparateur de milliers « ’ » et unité en en-tête
-  (`CHF 1’029’310`), mois abrégés (`janv. 2027`), dates `jj.mm.aaaa`. Les calculs restent au centime.
+  (`CHF 1’029’310`), mois abrégés (`janv. 2027`), dates `jj.mm.aaaa`, pourcentages signés à virgule
+  (`-1,34 %`, filtre `pourcent`). Les calculs restent au centime.
+- README : section « Aperçu » avec captures de la démonstration (`docs/images/`).
+- Scénarios : aucun lien « Aperçu » pour un scénario périmé, quel que soit son statut (l'API refuse le recalcul).
 - README recentré sur l'essentiel et renvoyant vers `docs/`.
 - `scripts/smoke.py` : `publish_scenarios` suit le flux de publication actuel (sélection → aperçu → confirmation),
   ce qui rétablit `scripts/demo_data.py` et `SMOKE_WORKFLOW=1`.

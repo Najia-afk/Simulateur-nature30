@@ -149,7 +149,7 @@ function initSimulation(root) {
     indicator("simulation").textContent = formatChf(sumSimulation);
     indicator("average").textContent = formatChf(sumSimulation / monthsCount) + " par mois en moyenne";
     indicator("delta").textContent = formatChf(totalDelta);
-    indicator("percent").textContent = sumBaseline ? ((totalDelta / sumBaseline * 100).toFixed(2).replace(".", ",") + " % de la référence") : "—";
+    indicator("percent").textContent = sumBaseline ? ((totalDelta > 0 ? "+" : "") + (totalDelta / sumBaseline * 100).toFixed(2).replace(".", ",") + "\u00a0% de la référence") : "—";
     if (breakevenIndex >= 0) {
       indicator("breakeven").textContent = months[breakevenIndex].label;
       indicator("breakeven-note").textContent = firstSign > 0 ? "les économies cumulées compensent les charges engagées depuis le début de la période" : "les charges cumulées absorbent les économies réalisées depuis le début de la période";

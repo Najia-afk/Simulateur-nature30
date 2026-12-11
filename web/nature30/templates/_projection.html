@@ -10,7 +10,7 @@
   <div class="metrics" aria-label="Synthèse sur la période affichée">
     <article class="metric card"><span class="metric-label"><abbr title="Somme des coûts employeur des membres du département, identique chaque mois : ni réalisé, ni budget voté">Référence</abbr> · {{ summary.months_count }} mois</span><strong>{{ summary.baseline|chf }}</strong><span>{{ (summary.baseline / summary.months_count)|chf }} par mois</span></article>
     <article class="metric card"><span class="metric-label">Projection · {{ summary.months_count }} mois</span><strong>{{ summary.projected|chf }}</strong><span>{{ summary.monthly_average|chf }} par mois en moyenne</span></article>
-    <article class="metric card"><span class="metric-label">Écart projection − référence</span><strong class="{% if summary.delta > 0 %}delta-up{% elif summary.delta < 0 %}delta-down{% endif %}">{{ summary.delta|chf }}</strong><span>{% if summary.baseline %}{{ '%+.2f'|format(summary.delta / summary.baseline * 100) }} % de la référence{% else %}—{% endif %}</span></article>
+    <article class="metric card"><span class="metric-label">Écart projection − référence</span><strong class="{% if summary.delta > 0 %}delta-up{% elif summary.delta < 0 %}delta-down{% endif %}">{{ summary.delta|chf }}</strong><span>{{ summary.delta|pourcent(summary.baseline) }} de la référence</span></article>
   </div>
   <div class="card projection">
     <h2>Charges par nature · {{ summary.months_count }} mois</h2>

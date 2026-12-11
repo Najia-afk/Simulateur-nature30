@@ -42,6 +42,27 @@ certificat local, déploiement sur serveur et mise à jour : [docs/installation.
 
 Guide complet : [docs/guide-utilisateur.md](./docs/guide-utilisateur.md). Règles de calcul : [SPECIFICATIONS.md](./SPECIFICATIONS.md).
 
+## Aperçu
+
+Captures de la démonstration (société fictive « Helvetia Horizon », compte Finance, données synthétiques).
+
+![Vue d'ensemble : référence, projection publiée et écart sur 24 mois pour un département](./docs/images/vue-ensemble.png)
+
+**Simulation interactive** sur le tableau de bord : période, courbes, scénarios à composer, point d'équilibre — calcul local
+et indicatif, la publication seule fait foi.
+
+![Panneau Simulation : période analysée, courbes, scénarios cochés et indicateurs](./docs/images/simulation.png)
+
+![Écart cumulé de la simulation mois par mois](./docs/images/ecart-cumule.png)
+
+| Scénarios (circuit brouillon → soumis → décision) | Publication (sélection, aperçu composé, confirmation) |
+|---|---|
+| ![Liste des scénarios avec impact CHF, période et statut](./docs/images/scenarios.png) | ![Sélection des scénarios approuvés avant publication](./docs/images/publication.png) |
+
+| Effectifs (RH, salaires selon les droits) | Historique des publications |
+|---|---|
+| ![Effectifs d'un département par équipe, avec ETP, retraite et coût employeur](./docs/images/effectifs.png) | ![Historique des publications avec les scénarios inclus](./docs/images/historique.png) |
+
 ## Architecture
 
 ```text

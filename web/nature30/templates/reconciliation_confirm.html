@@ -13,8 +13,8 @@
   <section>
     <h2>Résumé par département · {{ total_months if total_months else (summaries[0].months if summaries else 24) }} mois</h2>
     <div class="table-wrap"><table class="summary-table"><thead><tr><th scope="col">Département</th><th scope="col">ETP de référence</th><th scope="col">Référence CHF</th><th scope="col">Projection CHF</th><th scope="col">Écart CHF</th><th scope="col">Écart %</th></tr></thead>
-      <tbody>{% for row in summaries %}<tr><th scope="row">{{ row.name }}</th><td>{{ row.etp }}</td><td>{{ row.baseline|montant }}</td><td>{{ row.scenario|montant }}</td><td>{{ row.delta|montant }}</td><td>{% if row.baseline %}{{ '%+.2f'|format(row.delta / row.baseline * 100) }} %{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
-      <tfoot><tr><th scope="row">Total</th><td></td><td>{{ total.baseline|montant }}</td><td>{{ total.scenario|montant }}</td><td>{{ total.delta|montant }}</td><td>{% if total.baseline %}{{ '%+.2f'|format(total.delta / total.baseline * 100) }} %{% else %}—{% endif %}</td></tr></tfoot>
+      <tbody>{% for row in summaries %}<tr><th scope="row">{{ row.name }}</th><td>{{ row.etp }}</td><td>{{ row.baseline|montant }}</td><td>{{ row.scenario|montant }}</td><td>{{ row.delta|montant }}</td><td>{{ row.delta|pourcent(row.baseline) }}</td></tr>{% endfor %}</tbody>
+      <tfoot><tr><th scope="row">Total</th><td></td><td>{{ total.baseline|montant }}</td><td>{{ total.scenario|montant }}</td><td>{{ total.delta|montant }}</td><td>{{ total.delta|pourcent(total.baseline) }}</td></tr></tfoot>
     </table></div>
   </section>
 
