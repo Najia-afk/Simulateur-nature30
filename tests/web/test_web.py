@@ -313,6 +313,24 @@ def test_scenarios_escape_and_api_failure(app, monkeypatch):
     assert client.get("/scenarios", base_url="https://web.example").status_code == 403
 
 
+def test_scenarios_list_never_offers_preview_of_stale_scenarios(app, monkeypatch):
+    from nature30 import api
+    base = {"department_id": 3, "kind": "recruitment", "target_type": "team", "target_id": 31,
+            "start_date": "2027-01-01", "end_date": "2027-12-31", "impact_total": "10.00"}
+    items = [dict(base, id=5, name="Refusé périmé", status="rejected", stale=True),
+             dict(base, id=4, name="Soumis périmé", status="submitted", stale=True),
+             dict(base, id=10, name="Soumis courant", status="submitted", stale=False)]
+    monkeypatch.setattr(api, "scenarios", lambda offset: (items, None))
+    client = app.test_client()
+    auth_session(client, "finance")
+    page = client.get("/scenarios", base_url="https://web.example").get_data(as_text=True)
+    # The API refuses (409) any preview of a scenario whose department data changed: do not link to it.
+    assert "/scenarios/5/preview" not in page and "/scenarios/4/preview" not in page
+    assert "/scenarios/10/preview" in page
+    assert "Aperçu indisponible (effectifs modifiés)" in page
+    assert page.count("Périmé</span>") == 1
+
+
 def test_health_headers_expiration_and_csrf(app):
     client = app.test_client()
     health = client.get("/health", base_url="https://web.example")

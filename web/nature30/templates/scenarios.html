@@ -17,6 +17,7 @@
     <td class="actions">
   {% if usable and item.stale and item.status in ('draft', 'submitted', 'approved') %}
     {% if can('scenario:create') and item.kind and item.target_type and item.target_id is integer %}<a class="button button-outline" href="{{ url_for('web.new_scenario', department_id=item.department_id, kind=item.kind, target=item.target_type ~ ':' ~ item.target_id, start_date=item.start_date, name=item.name) }}" title="Ouvre le formulaire prérempli ; les dates de fin et les hypothèses sont à ressaisir">Recréer</a>{% else %}<span class="subline">À recréer par son auteur</span>{% endif %}
+  {% elif usable and item.stale %}<span class="subline" title="Les effectifs ou la référence du département ont changé depuis la création : l'aperçu ne peut plus être recalculé.">Aperçu indisponible (effectifs modifiés)</span>
   {% elif usable %}<a class="button button-outline" href="{{ url_for('web.preview_scenario', scenario_id=item.id, department_id=item.department_id) }}">Aperçu</a>{% endif %}
   {% if usable and not item.stale and item.status == 'draft' and can('scenario:submit') and user.subject == item.author %}
       <form method="post" action="{{ url_for('web.submit_scenario', scenario_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-dark" type="submit">Soumettre</button></form>
