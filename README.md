@@ -90,5 +90,6 @@ L'intégration continue exécute les deux suites, construit les trois images et 
 
 ## Licence
 
-Code sous licence [Apache 2.0](./LICENSE) ; htmx est inclus sous sa propre licence
-(`web/nature30/static/HTMX-LICENSE.txt`). Vulnérabilités : [SECURITY.md](./SECURITY.md).
+Copyright 2026 [Najia-afk](https://github.com/Najia-afk). Code sous licence [Apache 2.0](./LICENSE) (voir aussi
+[NOTICE](./NOTICE)) ; htmx est inclus sous sa propre licence (`web/nature30/static/HTMX-LICENSE.txt`).
+Vulnérabilités : [SECURITY.md](./SECURITY.md).
