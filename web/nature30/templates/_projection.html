@@ -18,25 +18,70 @@
   </div>
   <div class="card chart-card">
     <div class="section-heading"><div><h2>Évolution mensuelle</h2><p>CHF par mois · {{ summary.first_month|mois }} – {{ summary.last_month|mois }} · axe resserré sur les valeurs (ne part pas de zéro)</p></div></div>
-    <div class="chart-legend"><span><i class="legend-base"></i> Référence</span><span><i class="legend-scenario"></i> Projection</span></div>
+    {% if simulation and scenario_id is not defined %}
+    <script type="application/json" id="simulation-data">{{ simulation|tojson }}</script>
+    <div class="simulation" data-simulation hidden>
+      <div class="simulation-controls">
+        <fieldset class="sim-period"><legend>Période analysée</legend>
+          <label>Du <select data-sim-start>{% for m in simulation.months %}<option value="{{ loop.index0 }}">{{ m.label }}</option>{% endfor %}</select></label>
+          <label>au <select data-sim-end>{% for m in simulation.months %}<option value="{{ loop.index0 }}" {% if loop.last %}selected{% endif %}>{{ m.label }}</option>{% endfor %}</select></label>
+        </fieldset>
+        <fieldset class="sim-series"><legend>Courbes</legend>
+          <label class="check"><input type="checkbox" data-sim-series="baseline" checked> <i class="legend-base"></i> Référence</label>
+          {% if simulation.publication %}<label class="check"><input type="checkbox" data-sim-series="published" checked> <i class="legend-published"></i> Publication · version {{ simulation.publication.version }}</label>{% endif %}
+          <label class="check"><input type="checkbox" data-sim-series="simulation" checked> <i class="legend-scenario"></i> Simulation (référence + scénarios cochés)</label>
+        </fieldset>
+        <fieldset class="sim-scenarios"><legend>Scénarios à composer <span class="subline inline">(brouillons, soumis et approuvés du département, non périmés)</span></legend>
+          {% if simulation.scenarios %}<ul class="plain">{% for s in simulation.scenarios %}
+          <li><label class="check"><input type="checkbox" data-sim-scenario="{{ s.id }}" {% if s.status == 'approved' %}checked{% endif %}> <span>{{ s.name }} <span class="status status-{{ s.status }}">{{ {'draft': 'Brouillon', 'submitted': 'Soumis', 'approved': 'Approuvé'}[s.status] }}</span><small class="subline">{{ s.kind }}{% if s.target_label %} · {{ s.target_label }}{% endif %} · {{ s.start|mois }} – {{ s.end|mois }} · n° {{ s.id }}</small></span><span class="amount">{{ s.total|chf }}</span></label></li>
+          {% endfor %}</ul>{% else %}<p class="notice">Aucun scénario composable pour ce département.</p>{% endif %}
+          <p class="notice" data-sim-conflicts hidden role="status"></p>
+        </fieldset>
+      </div>
+      <div class="metrics sim-indicators" aria-label="Indicateurs de la simulation sur la période analysée">
+        <article class="metric card"><span class="metric-label">Référence · période</span><strong data-ind="baseline">—</strong><span data-ind="months">—</span></article>
+        <article class="metric card"><span class="metric-label">Simulation · période</span><strong data-ind="simulation">—</strong><span data-ind="average">—</span></article>
+        <article class="metric card"><span class="metric-label">Écart cumulé en fin de période</span><strong data-ind="delta">—</strong><span data-ind="percent">—</span></article>
+        <article class="metric card"><span class="metric-label"><abbr title="Premier mois où l'écart cumulé change de signe : les économies cumulées compensent les charges cumulées (ou l'inverse)">Point d'équilibre</abbr></span><strong data-ind="breakeven">—</strong><span data-ind="breakeven-note">—</span></article>
+        <article class="metric card"><span class="metric-label">Écart mensuel en régime (dernier mois)</span><strong data-ind="steady">—</strong><span data-ind="steady-year">—</span></article>
+        <article class="metric card"><span class="metric-label">Écart mensuel extrême</span><strong data-ind="extreme">—</strong><span data-ind="extreme-month">—</span></article>
+      </div>
+      <p class="notice">Simulation locale et indicative, arrondie au franc : elle additionne les impacts mensuels des scénarios cochés à la référence affichée et ne remplace ni l'aperçu composé ni la publication (calculés au centime par le service, avec contrôle des conflits).</p>
+    </div>
+    {% else %}<div class="chart-legend"><span><i class="legend-base"></i> Référence</span><span><i class="legend-scenario"></i> Projection</span></div>{% endif %}
     <div class="chart-frame">
       <div class="chart-axis" aria-hidden="true"><span>{{ summary.maximum|montant }}</span><span>{{ summary.middle|montant }}</span><span>{{ summary.minimum|montant }}</span></div>
       <div class="chart-wrap">
         <svg class="chart" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Évolution mensuelle de la référence et de la projection. Les montants précis sont disponibles dans le tableau ci-dessous.">
           <line x1="0" y1="10" x2="100" y2="10" class="chart-grid"/><line x1="0" y1="50" x2="100" y2="50" class="chart-grid"/><line x1="0" y1="90" x2="100" y2="90" class="chart-grid"/>
-          {% for x, _year in summary.year_ticks %}<line x1="{{ x }}" y1="10" x2="{{ x }}" y2="90" class="chart-tick"/>{% endfor %}
-          <polyline points="{{ summary.baseline_points }}" class="chart-line chart-baseline"/>
-          <polyline points="{{ summary.scenario_points }}" class="chart-line chart-scenario"/>
+          <g data-year-ticks>{% for x, _year in summary.year_ticks %}<line x1="{{ x }}" y1="10" x2="{{ x }}" y2="90" class="chart-tick"/>{% endfor %}</g>
+          <polyline points="{{ summary.baseline_points }}" class="chart-line chart-baseline" data-series="baseline"/>
+          <polyline points="{{ summary.scenario_points }}" class="chart-line chart-scenario" data-series="published"/>
         </svg>
         <div class="chart-years" aria-hidden="true">{% for x, year in summary.year_ticks %}<span data-x="{{ x }}">{{ year }}</span>{% endfor %}</div>
       </div>
     </div>
+    {% if simulation and scenario_id is not defined %}
+    <div class="cumul" data-cumul hidden>
+      <h3>Écart cumulé de la simulation <span class="subline inline">(CHF, depuis le début de la période analysée)</span></h3>
+      <div class="chart-frame">
+        <div class="chart-axis" aria-hidden="true"><span data-cumul-axis="max">—</span><span data-cumul-axis="zero">0</span><span data-cumul-axis="min">—</span></div>
+        <div class="chart-wrap chart-wrap-small">
+          <svg class="chart" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <line x1="0" y1="50" x2="100" y2="50" class="chart-grid" data-cumul-zero/>
+            <polyline points="" class="chart-line chart-cumul" data-cumul-line/>
+            <circle r="1.2" class="chart-marker" data-cumul-breakeven hidden/>
+          </svg>
+        </div>
+      </div>
+    </div>
+    {% endif %}
   </div>
   <div class="card projection">
     <h2>Ventilation mensuelle</h2>
-    <div class="table-wrap"><table><thead><tr><th scope="col">Mois</th><th scope="col">Référence CHF</th><th scope="col">Nature 30 CHF</th><th scope="col">Prestations externes CHF</th><th scope="col">Projection CHF</th><th scope="col">Écart CHF</th></tr></thead>
-      <tbody>{% for row in result.months %}<tr><th scope="row">{{ row.month|mois }}</th><td>{{ row.baseline|montant }}</td><td>{{ (row.baseline_nature30 + row.delta_nature30)|montant }}</td><td>{{ (row.baseline_external + row.delta_external)|montant }}</td><td>{{ row.scenario|montant }}</td><td class="{% if row.delta > 0 %}delta-up{% elif row.delta < 0 %}delta-down{% endif %}">{{ row.delta|montant }}</td></tr>{% endfor %}</tbody>
-      <tfoot><tr><th scope="row">Total {{ summary.months_count }} mois</th><td>{{ summary.baseline|montant }}</td><td>{{ summary.nature30|montant }}</td><td>{{ summary.external|montant }}</td><td>{{ summary.projected|montant }}</td><td>{{ summary.delta|montant }}</td></tr></tfoot>
+    <div class="table-wrap"><table data-ventilation><thead><tr><th scope="col">Mois</th><th scope="col">Référence CHF</th><th scope="col">Nature 30 CHF</th><th scope="col">Prestations externes CHF</th><th scope="col">Projection CHF</th><th scope="col">Écart CHF</th>{% if simulation and scenario_id is not defined %}<th scope="col" class="sim-col" hidden>Simulation CHF</th><th scope="col" class="sim-col" hidden>Écart simulé CHF</th><th scope="col" class="sim-col" hidden>Écart cumulé CHF</th>{% endif %}</tr></thead>
+      <tbody>{% for row in result.months %}<tr data-month="{{ row.month }}"><th scope="row">{{ row.month|mois }}</th><td>{{ row.baseline|montant }}</td><td>{{ (row.baseline_nature30 + row.delta_nature30)|montant }}</td><td>{{ (row.baseline_external + row.delta_external)|montant }}</td><td>{{ row.scenario|montant }}</td><td class="{% if row.delta > 0 %}delta-up{% elif row.delta < 0 %}delta-down{% endif %}">{{ row.delta|montant }}</td>{% if simulation and scenario_id is not defined %}<td class="sim-col" data-sim-cell="value" hidden></td><td class="sim-col" data-sim-cell="delta" hidden></td><td class="sim-col" data-sim-cell="cumul" hidden></td>{% endif %}</tr>{% endfor %}</tbody>
+      <tfoot><tr><th scope="row" data-total-label>Total {{ summary.months_count }} mois</th><td data-total="baseline">{{ summary.baseline|montant }}</td><td>{{ summary.nature30|montant }}</td><td>{{ summary.external|montant }}</td><td>{{ summary.projected|montant }}</td><td>{{ summary.delta|montant }}</td>{% if simulation and scenario_id is not defined %}<td class="sim-col" data-sim-total="value" hidden></td><td class="sim-col" data-sim-total="delta" hidden></td><td class="sim-col" data-sim-total="cumul" hidden></td>{% endif %}</tr></tfoot>
     </table></div>
     <p class="notice">Montants arrondis au franc ; les calculs sont effectués au centime (prorata des jours calendaires pour les mois partiels). Données fictives : ni réalisé, ni budget voté, ni calcul de paie.</p>
   </div>

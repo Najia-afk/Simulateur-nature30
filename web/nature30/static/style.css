@@ -97,6 +97,30 @@ select { border: 1px solid var(--border-strong); border-radius: 2px; background:
 .chart-legend i { display: inline-block; width: 18px; height: 2px; margin-right: .35rem; vertical-align: middle; }
 .legend-base { background: #8a949d; }
 .legend-scenario { background: var(--accent); }
+.legend-published { background: #1f4e79; }
+.chart-published, .chart-scenario { stroke: #1f4e79; }
+.chart-simulation { stroke: var(--accent); }
+.chart-cumul { stroke: var(--text); stroke-width: 2; }
+.chart-marker { fill: var(--accent); stroke: #fff; stroke-width: .4; vector-effect: non-scaling-stroke; }
+.chart-wrap-small { height: 120px; }
+.cumul { margin-top: 1rem; }
+.cumul h3 { font-size: .92rem; margin-bottom: .5rem; }
+.simulation { border: 1px solid var(--border); border-radius: 3px; padding: .9rem 1rem; margin-bottom: 1rem; background: #fafbfb; }
+.simulation-controls { display: grid; grid-template-columns: auto auto 1fr; gap: 1rem; align-items: start; }
+.simulation fieldset { border: 1px solid var(--border); border-radius: 2px; padding: .6rem .8rem; margin: 0; background: #fff; }
+.simulation legend { font-weight: 700; font-size: .82rem; padding: 0 .3rem; }
+.sim-period label { display: inline-flex; align-items: center; gap: .4rem; margin-right: .6rem; font-size: .86rem; }
+.sim-period select { min-width: 9rem; padding: .3rem .4rem; font-size: .84rem; }
+.sim-series .check { margin: .25rem 0; font-weight: 500; }
+.sim-series i { display: inline-block; width: 18px; height: 2px; vertical-align: middle; }
+.sim-scenarios ul { max-height: 14rem; overflow-y: auto; }
+.sim-scenarios li { padding: .3rem 0; border-bottom: 1px solid var(--border); }
+.sim-scenarios .check { align-items: flex-start; font-weight: 500; }
+.sim-scenarios .check > span:nth-child(2) { flex: 1; }
+.sim-scenarios .amount { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sim-indicators { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: .9rem; }
+.sim-indicators .metric strong { font-size: 1.15rem; }
+@media (max-width: 1100px) { .simulation-controls { grid-template-columns: 1fr; } }
 .chart-frame { display: flex; gap: .6rem; align-items: stretch; }
 .chart-axis { display: flex; flex-direction: column; justify-content: space-between; color: var(--muted); font-size: .72rem; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
 .chart-wrap { height: 220px; padding: 0 2px; flex: 1; min-width: 0; }
@@ -224,3 +248,5 @@ th[aria-sort="descending"]::after { content: " ▼"; font-size: .6rem; }
   .scenario-details div { grid-template-columns: 1fr; gap: .1rem; }
   footer { flex-direction: column; }
 }
+
+.subline.inline { display: inline; margin: 0; }

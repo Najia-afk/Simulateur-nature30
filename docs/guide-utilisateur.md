@@ -57,6 +57,28 @@ c'est l'API qui refuse.
 - « Charges par nature » ventile le total en nature 30 (dont salaires bruts 301 et charges patronales 305, à
   titre indicatif) et prestations externes. Le graphique et le tableau donnent le détail mois par mois.
 
+### Panneau « Simulation »
+
+Sous les indicateurs, le panneau **Simulation** permet d'explorer les scénarios sans rien soumettre ni publier :
+
+- **Période analysée** : choisir le mois de début et de fin ; tous les indicateurs, le graphique et le tableau se
+  limitent à cette fenêtre.
+- **Courbes** : afficher ou masquer la référence, la dernière publication et la simulation (comme une légende
+  de graphique interactif).
+- **Scénarios à composer** : cocher les brouillons, scénarios soumis et approuvés du département (les scénarios
+  périmés sont exclus). Les scénarios approuvés sont cochés par défaut. Si deux scénarios cochés portent sur
+  la même personne, un avertissement de conflit s'affiche.
+- **Indicateurs** : coût de référence et coût simulé sur la période, écart cumulé (en CHF et en %), **point
+  d'équilibre** (premier mois où l'écart cumulé change de signe, par exemple lorsque les économies d'un départ
+  compensent le coût d'une embauche), écart mensuel en régime (dernier mois, annualisé) et écart mensuel
+  extrême.
+- Un second graphique trace l'**écart cumulé** mois par mois ; le tableau mensuel gagne les colonnes
+  simulation, écart et cumul.
+
+Cette simulation est locale, arrondie au franc et purement indicative : seuls l'**aperçu composé** (page
+Scénarios) et la **publication** (page Publications), calculés au centime par le service avec contrôle des
+conflits, font foi.
+
 ## 5. Effectifs
 
 - Liste des personnes du département par équipe : matricule, fonction, âge, ETP, date de retraite, et pour les

@@ -5,7 +5,7 @@
 <section class="card projection">
   {% if publications %}
   <div class="table-wrap"><table class="list"><caption class="visually-hidden">Historique des publications</caption><thead><tr><th scope="col">Publication</th><th scope="col">Date</th><th scope="col">Scénarios inclus</th></tr></thead><tbody>
-    {% for p in publications %}<tr><th scope="row">Version {{ p.version }}{% if loop.first %} <span class="status status-approved">En vigueur</span>{% endif %}</th><td>{{ p.created_at|date_ch }}</td><td>{% if p.scenario_ids %}<ul class="plain">{% for sid in p.scenario_ids %}<li>{{ names.get(sid) or 'Scénario supprimé ou hors périmètre' }} <span class="subline" style="display:inline">· n° {{ sid }}</span></li>{% endfor %}</ul>{% else %}<span class="subline">Base seule, sans scénario</span>{% endif %}</td></tr>{% endfor %}
+    {% for p in publications %}<tr><th scope="row">Version {{ p.version }}{% if loop.first %} <span class="status status-approved">En vigueur</span>{% endif %}</th><td>{{ p.created_at|date_ch }}</td><td>{% if p.scenario_ids %}<ul class="plain">{% for sid in p.scenario_ids %}<li>{{ names.get(sid) or 'Scénario supprimé ou hors périmètre' }} <span class="subline inline">· n° {{ sid }}</span></li>{% endfor %}</ul>{% else %}<span class="subline">Base seule, sans scénario</span>{% endif %}</td></tr>{% endfor %}
   </tbody></table></div>
   {% else %}<div class="empty">Aucune publication pour le moment : les projections affichées sont la référence.</div>{% endif %}
 </section>

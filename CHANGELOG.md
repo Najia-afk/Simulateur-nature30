@@ -15,6 +15,11 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Les
   total en pied de tableau, infobulles MCH2 (nature 30, 301, 305).
 - Effectifs : tri par en-tête de colonne (page affichée) avec `aria-sort`.
 - Message explicite après expiration de session ; `ui_locales=fr` transmis à Keycloak.
+- Tableau de bord : panneau **Simulation** interactif — période analysée, courbes activables (référence,
+  publication, simulation), scénarios du département à cocher (conflits de personne signalés), indicateurs sur
+  la période (référence, simulé, écart cumulé CHF et %, **point d'équilibre**, écart en régime annualisé, écart
+  extrême), graphique de l'écart cumulé et colonnes simulation/écart/cumul dans le tableau mensuel. Calcul
+  local et indicatif ; l'API expose les écarts mensuels (`impacts`) de chaque scénario.
 
 ### Modifié
 - **Identité visuelle institutionnelle** issue d'une revue UX par personas : Helvetica/Arial, gris anthracite,

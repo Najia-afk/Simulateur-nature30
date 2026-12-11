@@ -205,6 +205,14 @@ def test_api_is_authoritative_per_request_and_fragment_isolation(app, monkeypatc
                 data = {"department": {"id": "finance", "name": "Finance"}, "months": [
                     {"month": "2027-01", "baseline": "100.25", "scenario": "110.25", "delta": "10.00",
                      "baseline_nature30": "100.25", "baseline_external": "0", "delta_nature30": "10", "delta_external": "0"}]}
+        elif url.endswith("/scenarios"):
+            # The dashboard loads the department's scenarios for the local simulation panel, with the user's token.
+            assert kwargs["params"]["department_id"] == "finance"
+            data = {"scenarios": [{"id": 4, "name": "Renfort", "status": "approved", "kind": "recruitment",
+                                   "department_id": 1, "target_type": "team", "target_id": 11,
+                                   "start_date": "2027-01-01", "end_date": "2027-12-31", "stale": False,
+                                   "impacts": {"2027-01": {"nature30": "10.00", "external": "0.00"}}}],
+                    "next_offset": None}
         else:
             raise AssertionError(url)
         response._content = json.dumps(data).encode()
@@ -219,6 +227,9 @@ def test_api_is_authoritative_per_request_and_fragment_isolation(app, monkeypatc
     good = manager.get("/", base_url="https://web.example")
     assert good.status_code == 200 and "CHF\u00a0100".encode() in good.data
     assert b"manager" not in good.data
+    # The simulation dataset is embedded as non-executable JSON (CSP-safe) and carries the composable scenario.
+    assert b'<script type="application/json" id="simulation-data">' in good.data
+    assert b'"name": "Renfort"' in good.data and b'data-sim-scenario="4"' in good.data
     bad = manager.get("/?department_id=rh", headers={"HX-Request": "true"}, base_url="https://web.example")
     assert bad.status_code == 403 and b"secret outside scope" not in bad.data and b"100.25" not in bad.data
     denied = colleague.get("/", base_url="https://web.example")

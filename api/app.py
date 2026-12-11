@@ -86,6 +86,7 @@ def serialize(s, db, source_hashes=None):
         "kind": s.kind, "target_type": s.target_type, "target_id": s.target_id, "target_label": label,
         "start_date": s.start_date, "end_date": s.end_date, "parameters": s.parameters,
         "impact_total": str(impact_total.quantize(Decimal("0.01"))),
+        "impacts": s.impacts if isinstance(s.impacts, dict) else {},
         "stale": not s.source_hash or s.source_hash != source_hashes[s.department_id],
         "status": s.status, "author": s.author, "author_name": s.author_name,
         "created_at": s.created_at.isoformat(),

@@ -313,8 +313,13 @@ def scenario(scenario_id):
     return item
 
 
-def scenarios(offset=0):
-    data = get("/api/v1/scenarios", {"offset": offset} if offset else None)
+def scenarios(offset=0, department_id=None):
+    params = {}
+    if offset:
+        params["offset"] = offset
+    if department_id is not None:
+        params["department_id"] = department_id
+    data = get("/api/v1/scenarios", params or None)
     items = data.get("scenarios")
     if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
         raise APIError(502, "La liste des scénarios reçue est invalide.")

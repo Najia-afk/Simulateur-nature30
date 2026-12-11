@@ -117,6 +117,57 @@ def projection_summary(result):
     return summary
 
 
+def simulation_data(result, department_id):
+    """Client-side what-if dataset: months of the displayed projection plus the department's usable scenarios.
+
+    Amounts are converted to floats for the browser; the panel is labelled indicative and the publication
+    (computed in Decimal by the API) remains authoritative.
+    """
+    if not result or not result.get("months"):
+        return None
+    months = []
+    for row in result["months"]:
+        if not isinstance(row.get("month"), str) or len(row["month"]) != 7:
+            return None
+        months.append({"month": row["month"], "label": mois(row["month"]),
+                       "baseline": float(row["baseline"]), "published": float(row["delta"])})
+    month_keys = [m["month"] for m in months]
+    scenarios = []
+    try:
+        items, _next = api.scenarios(0, department_id=department_id)
+    except api.APIError:
+        items = []
+    kinds = {"recruitment": "Recrutement", "retirement": "Retraite", "activity_change": "Changement de taux",
+             "salary_adjustment": "Ajustement salarial", "temporary_staff": "Renfort temporaire",
+             "external_service": "Prestation externe"}
+    for item in items:
+        impacts = item.get("impacts")
+        if (type(item.get("id")) is not int or item.get("status") not in ("draft", "submitted", "approved")
+                or item.get("stale") is True or not isinstance(impacts, dict)
+                or not isinstance(item.get("name"), str)):
+            continue
+        series = []
+        try:
+            for key in month_keys:
+                value = impacts.get(key) or {}
+                series.append(float(Decimal(str(value.get("nature30", "0"))) + Decimal(str(value.get("external", "0")))))
+        except (ArithmeticError, TypeError, ValueError):
+            continue
+        scenarios.append({
+            "id": item["id"], "name": item["name"][:120], "status": item["status"],
+            "kind": kinds.get(item.get("kind"), item.get("kind") or ""),
+            "target_type": item.get("target_type") if item.get("target_type") in ("employee", "team") else None,
+            "target_id": item.get("target_id") if type(item.get("target_id")) is int else None,
+            "target_label": item.get("target_label") if isinstance(item.get("target_label"), str) else "",
+            "start": item.get("start_date") if isinstance(item.get("start_date"), str) else "",
+            "end": item.get("end_date") if isinstance(item.get("end_date"), str) else "",
+            "impact": series, "total": round(sum(series), 2),
+        })
+    publication = result.get("publication") if isinstance(result.get("publication"), dict) else None
+    return {"months": months, "scenarios": scenarios,
+            "publication": {"version": publication.get("version")} if publication else None}
+
+
 def department_summaries(projections):
     """Per-department totals over the horizon for the publication confirmation page."""
     rows = []
@@ -321,10 +372,11 @@ def dashboard():
         selected = str(departments[0]["id"])
     # The API remains authoritative even for a forged department ID.
     result = api.projections(selected) if selected else None
+    simulation = simulation_data(result, selected) if result else None
     if request.headers.get("HX-Request") == "true":
-        return render_template("_projection.html", result=result, summary=projection_summary(result))
+        return render_template("_projection.html", result=result, summary=projection_summary(result), simulation=simulation)
     return render_template("dashboard.html", departments=departments, selected=selected, result=result,
-                           summary=projection_summary(result))
+                           summary=projection_summary(result), simulation=simulation)
 
 
 @bp.get("/publications")
