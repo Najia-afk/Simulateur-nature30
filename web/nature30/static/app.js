@@ -184,19 +184,125 @@ function initSimulation(root) {
     const totals = { value: sumSimulation, delta: totalDelta, cumul: totalDelta };
     for (const cell of scope.querySelectorAll("[data-sim-total]")) cell.textContent = formatFrancs(totals[cell.dataset.simTotal]);
 
-    // Graphique du cumul.
+    // Graphiques de l'écart : barres mensuelles (échelle propre) puis cumul (aire + ligne), même axe temporel.
     if (cumul) {
-      const maxAbs = Math.max.apply(null, cumulative.map(Math.abs).concat([1]));
-      const top = maxAbs * 1.1, bottom = -maxAbs * 1.1;
-      cumul.querySelector('[data-cumul-axis="max"]').textContent = formatFrancs(top);
-      cumul.querySelector('[data-cumul-axis="min"]').textContent = formatFrancs(bottom);
-      const line = cumul.querySelector("[data-cumul-line]");
-      line.setAttribute("points", pointsFor(cumulative, bottom, top, 0, cumulative.length - 1));
-      const marker = cumul.querySelector("[data-cumul-breakeven]");
+      const xOf = function (i) { return (i - from) * 100 / count; };
+      const svgEl = function (tag) { return document.createElementNS("http://www.w3.org/2000/svg", tag); };
+      // Échelle « ronde » incluant zéro ; renvoie les fonctions de projection et la position du zéro.
+      const scale = function (values) {
+        const extent = values.concat([0]);
+        let top = Math.max.apply(null, extent), bottom = Math.min.apply(null, extent);
+        const step = Math.pow(10, Math.floor(Math.log10(Math.max(top - bottom, 1)))) / 2;
+        top = top > 0 ? Math.ceil(top * 1.1 / step) * step : 0;
+        bottom = bottom < 0 ? Math.floor(bottom * 1.1 / step) * step : 0;
+        if (top === bottom) { top = step; bottom = -step; }
+        const yOf = function (v) { return 90 - (v - bottom) / (top - bottom) * 80; };
+        return { top: top, bottom: bottom, yOf: yOf, zeroY: yOf(0) };
+      };
+      const applyAxis = function (prefix, sc) {
+        const axisMax = cumul.querySelector('[data-' + prefix + '-axis="max"]'), axisMin = cumul.querySelector('[data-' + prefix + '-axis="min"]'), axisZero = cumul.querySelector('[data-' + prefix + '-axis="zero"]');
+        axisMax.textContent = formatFrancs(sc.top); axisMin.textContent = formatFrancs(sc.bottom);
+        axisMax.style.top = "10%"; axisMin.style.top = "90%"; axisZero.style.top = sc.zeroY.toFixed(2) + "%";
+        axisZero.hidden = sc.zeroY < 17 || sc.zeroY > 83;
+        const zero = cumul.querySelector("[data-" + prefix + "-zero]");
+        zero.setAttribute("y1", sc.zeroY.toFixed(2)); zero.setAttribute("y2", sc.zeroY.toFixed(2));
+        const tickBox = cumul.querySelector("[data-" + prefix + "-ticks]");
+        tickBox.innerHTML = "";
+        ticks.forEach(function (t) {
+          const line = svgEl("line");
+          line.setAttribute("x1", t.x); line.setAttribute("x2", t.x); line.setAttribute("y1", "10"); line.setAttribute("y2", "90"); line.setAttribute("class", "chart-tick");
+          tickBox.appendChild(line);
+        });
+      };
+      const slot = 100 / Math.max(monthsCount, 1);
+      const hoverZones = function (prefix) {
+        const hover = cumul.querySelector("[data-" + prefix + "-hover]");
+        hover.innerHTML = "";
+        for (let i = from; i <= to; i++) {
+          const zone = svgEl("rect");
+          zone.setAttribute("x", Math.max(0, xOf(i) - slot / 2).toFixed(2)); zone.setAttribute("width", slot.toFixed(2)); zone.setAttribute("y", "0"); zone.setAttribute("height", "100");
+          zone.setAttribute("class", "chart-hover");
+          const title = svgEl("title");
+          title.textContent = months[i].label + " · écart du mois " + formatChf(deltas[i]) + " · cumul " + formatChf(cumulative[i - from]) + " · simulation " + formatChf(simulation[i]) + " (référence " + formatChf(baseline[i]) + ")";
+          zone.appendChild(title); hover.appendChild(zone);
+        }
+      };
+
+      // 1. Écart du mois.
+      const monthly = scale(deltas.slice(from, to + 1));
+      applyAxis("monthly", monthly);
+      const barWidth = Math.min(slot * 0.6, 3.5);
+      const bars = cumul.querySelector("[data-monthly-bars]");
+      bars.innerHTML = "";
+      for (let i = from; i <= to; i++) {
+        const d = deltas[i];
+        if (Math.round(d) === 0) continue;
+        const bar = svgEl("rect");
+        bar.setAttribute("x", Math.min(100 - barWidth, Math.max(0, xOf(i) - barWidth / 2)).toFixed(2)); bar.setAttribute("width", barWidth.toFixed(2));
+        bar.setAttribute("y", Math.min(monthly.zeroY, monthly.yOf(d)).toFixed(2)); bar.setAttribute("height", Math.abs(monthly.zeroY - monthly.yOf(d)).toFixed(2));
+        bar.setAttribute("class", d > 0 ? "chart-bar chart-bar-cost" : "chart-bar chart-bar-saving");
+        bars.appendChild(bar);
+      }
+      hoverZones("monthly");
+
+      // 2. Écart cumulé : aires au-dessus (surcoût) et en dessous (économie) de zéro, avec les passages par zéro.
+      const sc = scale(cumulative);
+      applyAxis("cumul", sc);
+      const yOf = sc.yOf, zeroY = sc.zeroY;
+      const area = function (sign) {
+        const pts = [[0, zeroY]];
+        cumulative.forEach(function (v, i) {
+          if (i > 0) {
+            const prev = cumulative[i - 1];
+            if ((prev > 0 && v < 0) || (prev < 0 && v > 0)) pts.push([xOf(from + i - 1) + prev / (prev - v) * (xOf(from + i) - xOf(from + i - 1)), zeroY]);
+          }
+          pts.push([xOf(from + i), yOf(sign > 0 ? Math.max(v, 0) : Math.min(v, 0))]);
+        });
+        pts.push([xOf(to), zeroY]);
+        return pts.map(function (p) { return p[0].toFixed(2) + "," + p[1].toFixed(2); }).join(" ");
+      };
+      cumul.querySelector('[data-cumul-area="cost"]').setAttribute("points", area(1));
+      cumul.querySelector('[data-cumul-area="saving"]').setAttribute("points", area(-1));
+      cumul.querySelector("[data-cumul-line]").setAttribute("points", cumulative.map(function (v, i) { return xOf(from + i).toFixed(2) + "," + yOf(v).toFixed(2); }).join(" "));
+      hoverZones("cumul");
+      const yearBox = cumul.querySelector("[data-cumul-years]");
+      yearBox.innerHTML = "";
+      ticks.forEach(function (t) { const span = document.createElement("span"); span.textContent = t.year; span.style.left = t.x + "%"; yearBox.appendChild(span); });
+      // Annotations : fin de période, point d'équilibre.
+      const endLabel = cumul.querySelector("[data-cumul-end]");
+      endLabel.textContent = "Fin " + months[to].label + " : " + formatChf(totalDelta);
+      endLabel.style.top = yOf(totalDelta).toFixed(2) + "%"; endLabel.hidden = false;
+      const marker = cumul.querySelector("[data-cumul-breakeven]"), markerLabel = cumul.querySelector("[data-cumul-breakeven-label]");
       if (breakevenIndex >= 0) {
-        const x = ((breakevenIndex - from) * 100 / count).toFixed(2);
-        marker.setAttribute("cx", x); marker.setAttribute("cy", "50"); marker.hidden = false;
-      } else { marker.hidden = true; }
+        const x = xOf(breakevenIndex).toFixed(2);
+        marker.setAttribute("cx", x); marker.setAttribute("cy", zeroY.toFixed(2)); marker.hidden = false;
+        markerLabel.textContent = "Équilibre · " + months[breakevenIndex].label;
+        markerLabel.style.left = x + "%"; markerLabel.style.top = zeroY.toFixed(2) + "%"; markerLabel.hidden = false;
+      } else { marker.hidden = true; markerLabel.hidden = true; }
+      // Contexte en clair.
+      const names = selected.map(function (s) { return s.name + " (n° " + s.id + ")"; });
+      cumul.querySelector("[data-cumul-caption]").textContent = months[from].label + " – " + months[to].label + " · " + monthsCount + " mois · " + (selected.length ? (selected.length + " scénario" + (selected.length > 1 ? "s" : "") + " : " + names.join(" ; ")) : "aucun scénario coché");
+      const steadyAbs = formatChf(Math.abs(deltas[to]));
+      let summary;
+      if (!selected.length) summary = "Aucun scénario coché : la simulation est égale à la référence, l'écart est nul.";
+      else if (Math.round(totalDelta) === 0) summary = "Sur " + monthsCount + " mois, les scénarios cochés laissent les charges inchangées par rapport à la référence.";
+      else {
+        const pct = Math.abs(totalDelta / sumBaseline * 100).toFixed(2).replace(".", ",");
+        const verb = selected.length > 1 ? (totalDelta < 0 ? "réduisent" : "augmentent") : (totalDelta < 0 ? "réduit" : "augmente");
+        summary = "Sur " + monthsCount + " mois, " + (selected.length > 1 ? "les " + selected.length + " scénarios cochés " : "le scénario coché ") + verb + " les charges de " + formatChf(Math.abs(totalDelta)) + " par rapport à la référence (" + (totalDelta < 0 ? "−" : "+") + pct + "\u00a0%). "
+          + (Math.round(deltas[to]) === 0 ? "Au dernier mois, l'écart mensuel est nul." : "En régime (dernier mois), " + (deltas[to] < 0 ? "l'économie" : "le surcoût") + " est de " + steadyAbs + " par mois.")
+          + (breakevenIndex >= 0 ? " Le cumul change de signe en " + months[breakevenIndex].label + " (point d'équilibre)." : projectedBreakeven());
+      }
+      cumul.querySelector("[data-cumul-summary]").textContent = summary;
+      function projectedBreakeven() {
+        const steady = deltas[to];
+        if (Math.round(steady) === 0 || (steady > 0) === (totalDelta > 0)) return " Le cumul ne change pas de signe sur la période.";
+        const needed = Math.ceil(Math.abs(totalDelta) / Math.abs(steady));
+        const monthIndex = Number(months[to].month.slice(5, 7)) - 1 + needed;
+        const year = Number(months[to].month.slice(0, 4)) + Math.floor(monthIndex / 12);
+        const label = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."][monthIndex % 12] + " " + year;
+        return " Le cumul ne change pas de signe sur la période ; au rythme du dernier mois (" + formatChf(steady) + "), l'équilibre serait atteint vers " + label + ", hors période analysée.";
+      }
     }
   }
 

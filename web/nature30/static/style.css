@@ -102,9 +102,32 @@ select { border: 1px solid var(--border-strong); border-radius: 2px; background:
 .chart-simulation { stroke: var(--accent); }
 .chart-cumul { stroke: var(--text); stroke-width: 2; }
 .chart-marker { fill: var(--accent); stroke: #fff; stroke-width: .4; vector-effect: non-scaling-stroke; }
-.chart-wrap-small { height: 120px; }
-.cumul { margin-top: 1rem; }
-.cumul h3 { font-size: .92rem; margin-bottom: .5rem; }
+.chart-wrap-cumul { height: 190px; position: relative; margin-bottom: 1.6rem; }
+.chart-wrap-monthly { height: 110px; }
+.chart-subtitle { font-size: .84rem; font-weight: 600; color: var(--text); margin: .7rem 0 .3rem; }
+.cumul-notice { margin-top: 1.2rem; }
+.chart-axis-abs { position: relative; min-width: 4.6rem; }
+.chart-axis-abs span { position: absolute; right: 0; transform: translateY(-50%); }
+.chart-zero { stroke: var(--text); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.chart-area { stroke: none; }
+.chart-area-saving { fill: rgba(30, 92, 55, .14); }
+.chart-area-cost { fill: rgba(216, 35, 42, .12); }
+.chart-bar { stroke: none; opacity: .7; }
+.chart-bar-saving { fill: #1e5c37; }
+.chart-bar-cost { fill: var(--accent); }
+.chart-hover { fill: transparent; }
+.chart-hover:hover { fill: rgba(0, 0, 0, .05); }
+.chart-annotation { position: absolute; right: 0; transform: translateY(calc(-100% - 4px)); font-size: .74rem; background: #fff; border: 1px solid var(--border-strong); border-radius: 2px; padding: .1rem .4rem; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+.chart-annotation-breakeven { right: auto; transform: translate(-50%, 6px); border-color: var(--accent); color: var(--accent); }
+.chart-legend .legend-bar { background: #1e5c37; height: 8px; width: 6px; opacity: .7; }
+.legend-cumul { background: var(--text); }
+.chart-legend .legend-area { height: 8px; }
+.legend-area-saving { background: rgba(30, 92, 55, .25); }
+.legend-area-cost { background: rgba(216, 35, 42, .22); }
+.chart-legend .legend-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.cumul { margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.cumul h3 { font-size: 1rem; margin-bottom: .15rem; }
+.cumul-reading { font-size: .92rem; margin: .5rem 0 .6rem; max-width: 70rem; }
 .simulation { border: 1px solid var(--border); border-radius: 3px; padding: .9rem 1rem; margin-bottom: 1rem; background: #fafbfb; }
 .simulation-controls { display: grid; grid-template-columns: auto auto 1fr; gap: 1rem; align-items: start; }
 .simulation fieldset { border: 1px solid var(--border); border-radius: 2px; padding: .6rem .8rem; margin: 0; background: #fff; }

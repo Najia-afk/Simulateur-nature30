@@ -72,8 +72,12 @@ Sous les indicateurs, le panneau **Simulation** permet d'explorer les scénarios
   d'équilibre** (premier mois où l'écart cumulé change de signe, par exemple lorsque les économies d'un départ
   compensent le coût d'une embauche), écart mensuel en régime (dernier mois, annualisé) et écart mensuel
   extrême.
-- Un second graphique trace l'**écart cumulé** mois par mois ; le tableau mensuel gagne les colonnes
-  simulation, écart et cumul.
+- Deux graphiques empilés sur le même axe temporel complètent le panneau : **Écart du mois** (barres, vert =
+  économie, rouge = surcoût) et **Écart cumulé** (ligne et aire colorée), avec le titre contextualisé (période,
+  scénarios cochés), une phrase de lecture en clair (« Sur 24 mois, les 2 scénarios cochés réduisent les charges
+  de CHF … (−1,34 %) ; en régime, économie de CHF … par mois »), la valeur de fin de période, le point d'équilibre
+  nommé et, s'il n'est pas atteint, le mois où il le serait au rythme du dernier mois. Survoler un mois affiche
+  les montants ; le tableau mensuel gagne les colonnes simulation, écart et cumul.
 
 Cette simulation est locale, arrondie au franc et purement indicative : seuls l'**aperçu composé** (page
 Scénarios) et la **publication** (page Publications), calculés au centime par le service avec contrôle des

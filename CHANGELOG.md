@@ -18,7 +18,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Les
 - Tableau de bord : panneau **Simulation** interactif — période analysée, courbes activables (référence,
   publication, simulation), scénarios du département à cocher (conflits de personne signalés), indicateurs sur
   la période (référence, simulé, écart cumulé CHF et %, **point d'équilibre**, écart en régime annualisé, écart
-  extrême), graphique de l'écart cumulé et colonnes simulation/écart/cumul dans le tableau mensuel. Calcul
+  extrême), graphiques **Écart du mois** (barres) et **Écart cumulé** (aire + ligne) sur le même axe temporel,
+  chacun à sa propre échelle, avec titre contextualisé, phrase de lecture en clair, valeur de fin de période,
+  point d'équilibre (ou son estimation hors période au rythme du dernier mois), info-bulle par mois, et colonnes
+  simulation/écart/cumul dans le tableau mensuel. Calcul
   local et indicatif ; l'API expose les écarts mensuels (`impacts`) de chaque scénario.
 
 ### Modifié

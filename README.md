@@ -53,7 +53,7 @@ et indicatif, la publication seule fait foi.
 
 ![Panneau Simulation : période analysée, courbes, scénarios cochés et indicateurs](./docs/images/simulation.png)
 
-![Écart cumulé de la simulation mois par mois](./docs/images/ecart-cumule.png)
+![Écart du mois (barres) et écart cumulé (aire et ligne) de la simulation, avec phrase de lecture, légende et point d'équilibre](./docs/images/ecart-cumule.png)
 
 | Scénarios (circuit brouillon → soumis → décision) | Publication (sélection, aperçu composé, confirmation) |
 |---|---|

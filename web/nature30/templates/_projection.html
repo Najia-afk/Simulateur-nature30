@@ -63,17 +63,40 @@
     </div>
     {% if simulation and scenario_id is not defined %}
     <div class="cumul" data-cumul hidden>
-      <h3>Écart cumulé de la simulation <span class="subline inline">(CHF, depuis le début de la période analysée)</span></h3>
+      <div class="section-heading"><div><h3>Écart cumulé de la simulation</h3><p class="subline" data-cumul-caption>—</p></div></div>
+      <p class="cumul-reading" data-cumul-summary>—</p>
+      <div class="chart-legend"><span><i class="legend-bar"></i> Écart du mois (barres)</span><span><i class="legend-cumul"></i> Écart cumulé (ligne)</span><span><i class="legend-area legend-area-saving"></i> Économie cumulée</span><span><i class="legend-area legend-area-cost"></i> Surcoût cumulé</span><span><i class="legend-dot"></i> Point d'équilibre</span></div>
+      <h4 class="chart-subtitle">Écart du mois <span class="subline inline">(simulation − référence, CHF)</span></h4>
       <div class="chart-frame">
-        <div class="chart-axis" aria-hidden="true"><span data-cumul-axis="max">—</span><span data-cumul-axis="zero">0</span><span data-cumul-axis="min">—</span></div>
-        <div class="chart-wrap chart-wrap-small">
+        <div class="chart-axis chart-axis-abs" aria-hidden="true"><span data-monthly-axis="max">—</span><span data-monthly-axis="zero">0</span><span data-monthly-axis="min">—</span></div>
+        <div class="chart-wrap chart-wrap-monthly">
           <svg class="chart" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            <line x1="0" y1="50" x2="100" y2="50" class="chart-grid" data-cumul-zero/>
-            <polyline points="" class="chart-line chart-cumul" data-cumul-line/>
-            <circle r="1.2" class="chart-marker" data-cumul-breakeven hidden/>
+            <g data-monthly-ticks></g>
+            <g data-monthly-bars></g>
+            <line x1="0" y1="50" x2="100" y2="50" class="chart-zero" data-monthly-zero/>
+            <g data-monthly-hover></g>
           </svg>
         </div>
       </div>
+      <h4 class="chart-subtitle">Écart cumulé <span class="subline inline">(somme des écarts depuis le début de la période, CHF)</span></h4>
+      <div class="chart-frame">
+        <div class="chart-axis chart-axis-abs" aria-hidden="true"><span data-cumul-axis="max">—</span><span data-cumul-axis="zero">0</span><span data-cumul-axis="min">—</span></div>
+        <div class="chart-wrap chart-wrap-cumul">
+          <svg class="chart" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <g data-cumul-ticks></g>
+            <polygon points="" class="chart-area chart-area-cost" data-cumul-area="cost"/>
+            <polygon points="" class="chart-area chart-area-saving" data-cumul-area="saving"/>
+            <line x1="0" y1="50" x2="100" y2="50" class="chart-zero" data-cumul-zero/>
+            <polyline points="" class="chart-line chart-cumul" data-cumul-line/>
+            <circle r="1.2" class="chart-marker" data-cumul-breakeven hidden/>
+            <g data-cumul-hover></g>
+          </svg>
+          <div class="chart-years" aria-hidden="true" data-cumul-years></div>
+          <span class="chart-annotation" data-cumul-end hidden></span>
+          <span class="chart-annotation chart-annotation-breakeven" data-cumul-breakeven-label hidden></span>
+        </div>
+      </div>
+      <p class="notice cumul-notice">Lecture : chaque barre est l'écart du mois entre la simulation et la référence ; la ligne additionne ces écarts depuis le début de la période analysée. Sous zéro, la simulation coûte moins que la référence (économie) ; au-dessus, elle coûte plus (surcoût). Le point d'équilibre est le mois où le cumul repasse par zéro. Survoler un mois pour les montants.</p>
     </div>
     {% endif %}
   </div>
