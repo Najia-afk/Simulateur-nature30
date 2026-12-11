@@ -147,3 +147,15 @@ class AuditEvent(Base):
     target: Mapped[str] = mapped_column(String(80), nullable=False)
     result: Mapped[str] = mapped_column(String(20), nullable=False)
     correlation_id: Mapped[str] = mapped_column(String(36), nullable=False)
+
+
+class GoldenImportRun(Base):
+    __tablename__ = "golden_import_runs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[str] = mapped_column(String(36), unique=True, nullable=False)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_hash: Mapped[str | None] = mapped_column(String(64))
+    imported_count: Mapped[int] = mapped_column(nullable=False)
+    actor: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    __table_args__ = (CheckConstraint("imported_count > 0"),)

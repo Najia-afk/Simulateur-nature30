@@ -2,22 +2,33 @@
 {% block title %}Confirmer la réconciliation{% endblock %}
 {% block content %}
 <section class="card projection">
-  <p class="eyebrow">CONFIRMATION{% if offset %} · PAGE {{ offset // 100 + 1 }}{% endif %}</p>
-  <h1>Confirmer la publication ?</h1>
+  <p class="eyebrow">APERÇU{% if offset %} · PAGE {{ offset // 100 + 1 }}{% endif %}</p>
+  <h1>Vérifier la publication</h1>
   <p class="notice"><strong>Cette publication remplace le jeu publié pour tous les départements.</strong>
-    Les scénarios non sélectionnés ne seront pas inclus.</p>
+    Rien ne sera publié avant votre confirmation.</p>
   {% if mode == "base" %}
   <p><strong>Base seule, sans aucun scénario.</strong></p>
   {% else %}
-  <p>Scénarios sélectionnés :</p>
-  <ul>{% for item in selected %}<li>{{ item.name }}{% if item.department_name %} · {{ item.department_name }}{% endif %}{% if item.target_label %} · {{ item.target_label }}{% endif %}</li>{% endfor %}</ul>
+  <h2>Scénarios inclus</h2>
+  <ul>{% for item in selected %}<li>{{ item.name }}{% if item.department_name %} · {{ item.department_name }}{% endif %}</li>{% endfor %}</ul>
   {% endif %}
+  <h2>Projection composée</h2>
+  {% for projection in projections %}
+  <h3>{{ projection.department.name }}</h3>
+  <div class="table-wrap">
+    <table>
+      <caption class="visually-hidden">Projection mensuelle pour {{ projection.department.name }}</caption>
+      <thead><tr><th scope="col">Mois</th><th scope="col">ETP de référence</th><th scope="col">Base CHF</th><th scope="col">Composé CHF</th><th scope="col">Écart CHF</th></tr></thead>
+      <tbody>{% for month in projection.months %}
+        <tr><th scope="row">{{ month.month }}</th><td>{{ month.baseline_etp }}</td><td>{{ month.baseline|chf }}</td><td>{{ month.scenario|chf }}</td><td>{{ month.delta|chf }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </div>
+  {% endfor %}
   <form method="post" action="{{ url_for('web.confirm_reconciliation') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input type="hidden" name="offset" value="{{ offset }}">
-    <input type="hidden" name="mode" value="{{ mode }}">
     <input type="hidden" name="confirm" value="yes">
-    {% for item in selected %}<input type="hidden" name="scenario_id" value="{{ item.id }}">{% endfor %}
+    <input type="hidden" name="confirmation_id" value="{{ confirmation_id }}">
     <button class="button button-dark" type="submit">Confirmer la publication</button>
     <a class="button button-outline" href="{{ url_for('web.reconciliations', offset=offset) }}">Annuler</a>
   </form>

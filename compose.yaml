@@ -86,7 +86,7 @@ services:
       init:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3).close()"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -159,8 +159,7 @@ services:
       start_period: 90s
     logging: *logging
 
-  # One-shot, idempotent: makes the demo client and the admin account match DEMO_MODE on every start
-  # (a realm import only runs once, so changing DEMO_MODE later must be applied here).
+  # One-shot, idempotent: keeps every built-in demo identity disabled unless DEMO_MODE is explicitly enabled.
   keycloak-sync:
     image: quay.io/keycloak/keycloak:26.8.2
     restart: "no"
@@ -175,10 +174,12 @@ services:
         state=false
         [ "$$DEMO_MODE" = "true" ] && state=true
         client=$$($$k get clients --config $$c -r nature30 -q clientId=nature30-demo --fields id --format csv --noquotes)
-        user=$$($$k get users --config $$c -r nature30 -q username=admin -q exact=true --fields id --format csv --noquotes)
         $$k update "clients/$$client" --config $$c -r nature30 -s enabled=$$state
-        $$k update "users/$$user" --config $$c -r nature30 -s enabled=$$state
-        echo "demo client and admin account enabled=$$state"
+        for username in admin finance hr manager-finance manager-rh manager-it; do
+          user=$$($$k get users --config $$c -r nature30 -q username=$$username -q exact=true --fields id --format csv --noquotes)
+          $$k update "users/$$user" --config $$c -r nature30 -s enabled=$$state
+        done
+        echo "demo client and accounts enabled=$$state"
     environment:
       JAVA_OPTS: -Xmx192m
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-nature30-admin}
@@ -237,9 +238,96 @@ services:
       keycloak:
         condition: service_healthy
 
+  # Opt-in offline ELT proof of concept; it cannot reach the application stack or the network.
+  pipeline:
+    build:
+      context: ./data_pipeline
+      dockerfile: Dockerfile
+    image: nature30-elt:${IMAGE_TAG:-latest}
+    profiles: [elt]
+    restart: "no"
+    cpus: 1.0
+    mem_limit: 768m
+    memswap_limit: 768m
+    pids_limit: 64
+    read_only: true
+    network_mode: none
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+      - /work:size=128m,mode=1777
+    volumes:
+      - ./configs:/configs:ro
+      - ./tests/fixtures:/tests/fixtures:ro
+      - ./.test-data/elt-lock:/lock
+    command: ["validate", "--config", "/configs/demo.yml"]
+
+  # Synthetic-only MDM demonstration; isolated from the application and public networks.
+  # NATURE30_SILVER_PASSWORD is only needed by this profile (scripts/run_demo_elt.ps1 or init_env.py
+  # provide it); an empty value must not block `docker compose up` of the application services, and
+  # PostgreSQL refuses to initialise with an empty password, so the profile fails closed.
+  silver-demo:
+    image: postgres:19-alpine
+    profiles: [elt-demo]
+    restart: "no"
+    cpus: 0.5
+    mem_limit: 256m
+    memswap_limit: 256m
+    pids_limit: 64
+    environment:
+      POSTGRES_USER: nature30_elt
+      POSTGRES_DB: nature30_silver
+      POSTGRES_PASSWORD: ${NATURE30_SILVER_PASSWORD:-}
+    tmpfs:
+      - /var/lib/postgresql:size=128m,mode=1777
+    networks: [elt_silver]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nature30_elt -d nature30_silver"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 15s
+    logging: *logging
+
+  pipeline-demo:
+    build:
+      context: ./data_pipeline
+      dockerfile: Dockerfile
+    image: nature30-demo-elt:${IMAGE_TAG:-latest}
+    profiles: [elt-demo]
+    restart: "no"
+    cpus: 0.75
+    mem_limit: 768m
+    memswap_limit: 768m
+    pids_limit: 64
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+      - /work:size=128m,mode=1777
+    environment:
+      NATURE30_SILVER_DSN: postgresql://nature30_elt:${NATURE30_SILVER_PASSWORD:-}@silver-demo:5432/nature30_silver
+    volumes:
+      - ./configs:/configs:ro
+      - ./data_pipeline/demo_sources:/data_pipeline/demo_sources:ro
+      - ./.test-data/demo:/output
+    networks: [elt_silver]
+    depends_on:
+      silver-demo:
+        condition: service_healthy
+    command:
+      - demo
+      - --config
+      - /configs/demo_sources.json
+      - --output-dir
+      - /output
+      - --work-root
+      - /work
+    logging: *logging
+
 networks:
   front:
   data:
+    internal: true
+  elt_silver:
     internal: true
 
 volumes:

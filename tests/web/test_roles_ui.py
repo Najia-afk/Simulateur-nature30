@@ -57,6 +57,13 @@ def switching(monkeypatch):
     monkeypatch.setattr("nature30.routes.persona_token",
                         lambda username: {"access_token": "persona-token", "expires_at": time.time() + 300})
     monkeypatch.setattr(api, "roles_catalog", lambda: {"roles": [], "permissions": [], "rules": []})
+    current["events"] = []
+
+    def record(method, path, params=None, payload=None, token=None):
+        assert (method, path) == ("POST", "/api/v1/identity/simulations")
+        current["events"].append((payload["action"], payload["persona"], token))
+        return {"status": "recorded"}
+    monkeypatch.setattr(api, "call", record)
     return current
 
 
@@ -79,6 +86,24 @@ def test_admin_switches_account_and_returns(make_app, switching):
     assert back.status_code == 302
     with client.session_transaction(base_url="https://web.example") as stored:
         assert stored["access_token"] == "admin-token" and "origin" not in stored and "persona" not in stored
+    # Both transitions are audited by the API under the administrator's own token.
+    assert switching["events"] == [("start", "manager-finance", "admin-token"), ("end", "manager-finance", "admin-token")]
+
+
+def test_switch_is_cancelled_when_it_cannot_be_audited(make_app, switching, monkeypatch):
+    client = make_app(demo=True).test_client()
+    login_as(client, "admin-token")
+    page = client.get("/roles", base_url="https://web.example")
+    closed = []
+    monkeypatch.setattr("nature30.routes.end_persona_session", closed.append)
+
+    def failing(method, path, params=None, payload=None, token=None):
+        raise api.APIError(502, "down")
+    monkeypatch.setattr(api, "call", failing)
+    result = client.post("/demo/switch", data={"csrf_token": csrf_from(page), "persona": "finance"}, **POST)
+    assert result.status_code == 502
+    with client.session_transaction(base_url="https://web.example") as stored:
+        assert stored["access_token"] == "admin-token" and "persona" not in stored
 
 
 def test_switch_is_refused_without_the_permission(make_app, switching, monkeypatch):
@@ -170,14 +195,21 @@ def test_leaving_a_persona_closes_its_keycloak_session(make_app, switching, monk
 
 STAFF = {
     "department": {"id": 1, "name": "Finance"}, "charges_coefficient": "1.20", "salary_visible": True,
+    "totals": {"people": 2, "etp": "2.00", "cost": "20000.00",
+               "retiring_people": 1, "retiring_cost": "96000.00"},
+    "pagination": {"limit": 50, "offset": 0, "total": 2,
+                   "next_offset": None, "previous_offset": None},
+    "filters": {"search": "", "retiring": False},
     "teams": [{"id": 11, "name": "Comptabilité", "headcount": 2, "etp": "2.00", "monthly_cost": "20000.00",
                "members": [
                    {"id": 101, "matricule": "N30-0101", "first_name": "Isabelle", "last_name": "Rochat",
                     "job_title": "Directrice", "is_manager": True, "etp": "1.00", "age": 58, "hire_date": "2008-03-01",
-                    "retirement_date": "2999-01-01", "annual_salary": "120000.00", "monthly_cost": "12000.00"},
+                    "retirement_date": "2999-01-01", "retiring": False,
+                    "annual_salary": "120000.00", "monthly_cost": "12000.00"},
                    {"id": 102, "matricule": "N30-0102", "first_name": "Marc", "last_name": "Berthoud",
                     "job_title": "Comptable senior", "is_manager": False, "etp": "1.00", "age": 64,
                     "hire_date": "1996-08-01", "retirement_date": "2000-01-01",
+                    "retiring": True,
                     "annual_salary": "80000.00", "monthly_cost": "8000.00"}]}],
 }
 
@@ -187,14 +219,15 @@ def test_staff_page_shows_pay_retirement_exposure_and_creation_link(make_app, mo
     monkeypatch.setattr(api, "me", lambda token=None: identity(
         "projection:read", "scenario:create", "salary:read", roles=(("manager", "Responsable"),)))
     monkeypatch.setattr(api, "departments", lambda: [{"id": 1, "name": "Finance"}])
-    monkeypatch.setattr(api, "employees", lambda department_id: STAFF)
+    monkeypatch.setattr(api, "employees", lambda department_id, **kwargs: STAFF)
     login_as(client, "t")
     page = client.get("/effectifs", base_url="https://web.example").get_data(as_text=True)
     assert "N30-0102" in page and "96\u00a0000.00 CHF" in page          # 8 000 x 12 retiring cost
     assert "1 départ à la retraite" in page and "janvier 2000" in page
     assert "Créer le scénario" in page and "kind=retirement" in page
     assert "employee%3A102" in page or "employee:102" in page
-    assert "Rechercher une personne" in page and "data-person" in page
+    assert "Rechercher une personne" in page and 'name="search"' in page
+    assert 'aria-label="Pagination des effectifs"' in page
 
 
 def test_staff_page_hides_pay_when_not_granted(make_app, monkeypatch):
@@ -202,13 +235,45 @@ def test_staff_page_hides_pay_when_not_granted(make_app, monkeypatch):
     monkeypatch.setattr(api, "me", lambda token=None: identity("projection:read", roles=(("x", "Lecteur"),)))
     monkeypatch.setattr(api, "departments", lambda: [{"id": 1, "name": "Finance"}])
     hidden = {**STAFF, "salary_visible": False,
+              "totals": {key: value for key, value in STAFF["totals"].items()
+                         if key not in ("cost", "retiring_cost")},
               "teams": [{**STAFF["teams"][0], "members": [
                   {k: v for k, v in m.items() if k not in ("annual_salary", "monthly_cost")}
                   for m in STAFF["teams"][0]["members"]]}]}
-    monkeypatch.setattr(api, "employees", lambda department_id: hidden)
+    hidden["teams"][0].pop("monthly_cost", None)
+    monkeypatch.setattr(api, "employees", lambda department_id, **kwargs: hidden)
     login_as(client, "t")
     page = client.get("/effectifs", base_url="https://web.example").get_data(as_text=True)
     assert "Salaires masqués" in page and "120\u00a0000.00" not in page and "Créer le scénario" not in page
+
+
+def test_staff_server_filters_and_pagination_preserve_state(make_app, monkeypatch):
+    client = make_app(demo=False).test_client()
+    monkeypatch.setattr(api, "me", lambda token=None: identity("projection:read"))
+    monkeypatch.setattr(api, "departments", lambda: [{"id": 1, "name": "Finance"}])
+    requested = []
+    data = {
+        **STAFF,
+        "filters": {"search": "Marc", "retiring": True},
+        "pagination": {"limit": 25, "offset": 25, "total": 100,
+                       "next_offset": 50, "previous_offset": 0},
+    }
+
+    def employees(department_id, **kwargs):
+        requested.append((department_id, kwargs))
+        return data
+
+    monkeypatch.setattr(api, "employees", employees)
+    login_as(client, "t")
+    response = client.get(
+        "/effectifs?department_id=1&search=+Marc+&retiring=1&offset=25&limit=25",
+        base_url="https://web.example",
+    )
+    page = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert requested == [("1", {"search": "Marc", "retiring": True, "offset": 25, "limit": 25})]
+    assert "26–50 sur 100" in page
+    assert "search=Marc" in page and "retiring=1" in page and "offset=50" in page and "limit=25" in page
 
 
 def test_new_scenario_form_is_prefilled_from_the_retirement_link(make_app, monkeypatch):

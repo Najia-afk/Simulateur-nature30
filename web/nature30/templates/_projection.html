@@ -3,6 +3,7 @@
   <div class="context-bar">
     <div><span class="context-icon" aria-hidden="true">◈</span><span><small>VOTRE PÉRIMÈTRE</small><strong>{{ result.department.name }}</strong></span></div>
     <span class="pill">{% if scenario_id is defined %}Aperçu non publié{% elif result.publication %}Publication · version {{ result.publication.version }}{% else %}Projection de référence{% endif %}</span>
+    {% if scenario_id is not defined and result.publication and result.publication.baseline_current is sameas false %}<span class="pill pill-warning" role="status">Référence modifiée depuis cette publication : les effectifs ont changé, une nouvelle publication est nécessaire.</span>{% endif %}
   </div>
   {% if summary %}
   <div class="metrics" aria-label="Synthèse sur la période affichée">

@@ -29,7 +29,7 @@ def main():
     local = host.endswith(".localhost")
     demo = local if args.demo is None else args.demo
     files = ["compose.yaml"] + (["compose.local.yaml"] if local else []) + (["compose.demo.yaml"] if demo else [])
-    lines, generated = [], {}
+    lines = []
     for line in (ROOT / ".env.example").read_text(encoding="utf-8").splitlines():
         if line.startswith("PUBLIC_HOST="):
             line = "PUBLIC_HOST=" + host
@@ -42,8 +42,6 @@ def main():
         elif line.endswith("=CHANGE_ME"):
             name = line.split("=", 1)[0]
             line = f"{name}={secrets.token_urlsafe(36)}"
-            if name.startswith("DEMO_PASSWORD_"):
-                generated[name] = line.split("=", 1)[1]
         lines.append(line)
     target.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     try:
@@ -52,9 +50,7 @@ def main():
         pass
     print(f".env written for {host} ({'local test' if local else 'public host'}, "
           f"account switcher {'ON' if demo else 'OFF'}).")
-    print("Demo logins: " + ("admin / " if demo else "") + "finance / hr / manager-finance / manager-rh / manager-it")
-    for name, value in generated.items():
-        print(f"  {name} = {value}")
+    print("Generated credentials are stored in .env; values are not printed.")
 
 
 if __name__ == "__main__":

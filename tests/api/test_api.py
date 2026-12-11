@@ -14,6 +14,7 @@ from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from cryptography.hazmat.primitives.asymmetric import rsa
 from sqlalchemy import event, func, select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from api.app import create_app
@@ -89,6 +90,43 @@ def test_init_demo_if_empty_is_idempotent(env):
     assert "nothing to do" in result.output
     with app.extensions["db_factory"]() as session:
         assert session.scalar(select(func.count()).select_from(Department)) == 3
+
+
+def test_readiness_reports_database_state(env):
+    app, client, _token = env
+    assert client.get("/ready").get_json() == {"status": "ready"}
+    with patch.object(app.extensions["engine"], "connect",
+                      side_effect=OperationalError("SELECT 1", {}, Exception("down"))):
+        response = client.get("/ready")
+    assert response.status_code == 503 and response.get_json() == {"status": "unavailable"}
+    assert client.get("/health").status_code == 200
+
+
+def test_retirement_must_start_on_the_first_of_a_month(env):
+    _, client, token = env
+    body = draft(kind="retirement", target_type="employee", target_id=101, end_date="2027-12-31",
+                 parameters={}, start_date="2026-03-15")
+    response = client.post("/api/v1/scenarios", json=body, headers=token(["manager"]))
+    assert response.status_code == 400 and "first day of a month" in response.get_json()["error"]
+    assert client.post("/api/v1/scenarios", json=dict(body, start_date="2026-03-01"),
+                       headers=token(["manager"])).status_code == 201
+
+
+def test_simulation_events_are_audited_under_the_administrator(env):
+    app, client, token = env
+    url = "/api/v1/identity/simulations"
+    assert client.post(url, json={"action": "start", "persona": "finance"}, headers=token(["finance"])).status_code == 403
+    assert client.post(url, json={"action": "begin", "persona": "finance"}, headers=token(["admin"])).status_code == 400
+    assert client.post(url, json={"action": "start", "persona": "Fin ance"}, headers=token(["admin"])).status_code == 400
+    admin = token(["admin"], subject="admin-sub")
+    assert client.post(url, json={"action": "start", "persona": "finance"}, headers=admin).status_code == 201
+    assert client.post(url, json={"action": "end", "persona": "finance"}, headers=admin).status_code == 201
+    with app.extensions["db_factory"]() as session:
+        events = session.scalars(select(AuditEvent).order_by(AuditEvent.id)).all()
+        assert [(e.actor, e.action, e.target) for e in events] == [
+            ("admin-sub", "identity.simulate", "persona:finance"),
+            ("admin-sub", "identity.restore", "persona:finance"),
+        ]
 
 
 def test_jwt_validation_and_role_isolation(env):

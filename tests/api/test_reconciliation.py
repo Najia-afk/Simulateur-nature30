@@ -11,7 +11,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from cryptography.hazmat.primitives.asymmetric import rsa
-from sqlalchemy import event, func, select
+from sqlalchemy import delete, event, func, select
 from sqlalchemy.engine import URL
 from sqlalchemy.orm import Session
 
@@ -80,6 +80,17 @@ def reconcile(client, headers, ids):
     return client.post("/api/v1/reconciliations", headers=headers, json={"scenario_ids": ids})
 
 
+def test_publishing_without_initialised_state_is_a_client_error(env):
+    app, client, token, _config = env
+    with app.extensions["db_factory"].begin() as session:
+        session.execute(delete(PublicationState))
+    response = reconcile(client, token(["finance"]), [])
+    assert response.status_code == 409
+    assert "publication state unavailable" in response.get_json()["error"]
+    with app.extensions["db_factory"]() as session:
+        assert session.scalar(select(func.count()).select_from(ReconciliationRun)) == 0
+
+
 def test_published_comparison_replay_and_restart(env):
     app, client, token, config = env
     finance = token(["finance"], subject="finance")
@@ -142,6 +153,59 @@ def test_published_comparison_replay_and_restart(env):
     restarted.extensions["engine"].dispose()
 
 
+def test_composed_preview_is_read_only_and_matches_publication(env):
+    app, client, token, _ = env
+    finance = token(["finance"], subject="finance")
+    first_id = approved(client, token)
+    second_id = approved(
+        client, token, department_id=2, target_id=21, kind="external_service",
+        parameters={"monthly_cost": "1000"},
+    )
+    response = client.post("/api/v1/reconciliations/preview", headers=finance,
+                           json={"scenario_ids": [first_id, second_id]})
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["scenario_ids"] == [first_id, second_id]
+    assert [item["id"] for item in body["scenarios"]] == [first_id, second_id]
+    assert body["scenarios"][0]["department_name"] == "Finance"
+    assert len(body["projections"]) == 3
+    finance_projection = body["projections"][0]
+    rh_projection = body["projections"][1]
+    assert finance_projection["department"] == {"id": 1, "name": "Finance"}
+    assert rh_projection["department"] == {"id": 2, "name": "RH"}
+    assert finance_projection["months"][0]["delta_nature30"] == "3720.00"
+    assert finance_projection["months"][0]["delta_external"] == "0.00"
+    assert rh_projection["months"][0]["delta_nature30"] == "0.00"
+    assert rh_projection["months"][0]["delta_external"] == "1000.00"
+
+    baseline = client.post("/api/v1/reconciliations/preview", headers=finance,
+                           json={"scenario_ids": []})
+    assert baseline.status_code == 200
+    assert all(
+        all(month["delta"] == "0.00" for month in projection["months"])
+        for projection in baseline.get_json()["projections"]
+    )
+    with app.extensions["db_factory"]() as session:
+        state = session.get(PublicationState, 1)
+        assert state.version == 0 and state.run_id is None
+        assert session.scalar(select(func.count()).select_from(ReconciliationRun)) == 0
+        assert session.scalar(select(func.count()).select_from(AuditEvent).where(
+            AuditEvent.action.like("reconciliation.%"))) == 0
+
+    assert client.post("/api/v1/reconciliations/preview", headers=token(["manager"]),
+                       json={"scenario_ids": [first_id]}).status_code == 403
+    assert client.post("/api/v1/reconciliations/preview", headers=finance,
+                       json={"scenario_ids": [first_id, first_id]}).status_code == 400
+
+    assert reconcile(client, finance, [first_id, second_id]).status_code == 201
+    for projection in body["projections"]:
+        department_id = projection["department"]["id"]
+        published = client.get(
+            f"/api/v1/projections?department_id={department_id}", headers=finance
+        ).get_json()
+        assert projection["months"] == published["months"]
+
+
 def test_permissions_and_validation_do_not_publish(env):
     app, client, token, _ = env
     finance = token(["finance"], subject="finance")
@@ -177,6 +241,10 @@ def test_conflicts_include_team_members_and_disjoint_days_same_month(env):
     assert response.status_code == 409
     assert response.get_json()["conflicts"] == [
         {"scenario_ids": [a, b], "code": "overlapping_person_month"}]
+    preview = client.post("/api/v1/reconciliations/preview", headers=finance,
+                          json={"scenario_ids": [a, b]})
+    assert preview.status_code == 409
+    assert preview.get_json()["conflicts"] == response.get_json()["conflicts"]
     assert client.get("/api/v1/projections?department_id=1", headers=finance).get_json()[
         "publication"]["id"] == initial["id"]
     c = approved(client, token, kind="activity_change", target_type="employee", target_id=101,

@@ -8,10 +8,37 @@ from flask import current_app, session
 
 
 class APIError(Exception):
-    def __init__(self, status, message):
+    def __init__(self, status, message, conflicts=None):
         self.status = status
         self.message = message
+        self.conflicts = conflicts or []
         super().__init__(message)
+
+
+def _read_conflicts(response):
+    body = bytearray()
+    for chunk in response.iter_content(chunk_size=16384):
+        body.extend(chunk)
+        if len(body) > 128 * 1024:
+            raise APIError(502, "La réponse du service de données est trop volumineuse.")
+    try:
+        payload = json.loads(body)
+    except (ValueError, UnicodeError):
+        return []
+    conflicts = payload.get("conflicts") if isinstance(payload, dict) else None
+    if not isinstance(conflicts, list) or len(conflicts) > 4950:
+        return []
+    result = []
+    for conflict in conflicts:
+        if (not isinstance(conflict, dict) or set(conflict) != {"scenario_ids", "code"}
+                or not isinstance(conflict["scenario_ids"], list)
+                or len(conflict["scenario_ids"]) != 2
+                or any(type(value) is not int or value <= 0 for value in conflict["scenario_ids"])
+                or conflict["scenario_ids"][0] == conflict["scenario_ids"][1]
+                or conflict["code"] != "overlapping_person_month"):
+            return []
+        result.append({"scenario_ids": conflict["scenario_ids"], "code": conflict["code"]})
+    return result
 
 
 def call(method, path, params=None, payload=None, token=None):
@@ -35,6 +62,11 @@ def call(method, path, params=None, payload=None, token=None):
                 raise APIError(404, "L'élément demandé est introuvable ou inaccessible.")
             if response.status_code == 409 and method == "GET" and path == "/api/v1/projections" and params and "scenario_id" in params:
                 raise APIError(409, "Les sources de ce scénario ont changé ou leur empreinte manque. Recréez le scénario avant de le prévisualiser.")
+            if response.status_code == 409 and method == "POST" and path == "/api/v1/reconciliations/preview":
+                conflicts = _read_conflicts(response)
+                message = ("Les scénarios se chevauchent sur une même personne et un même mois."
+                           if conflicts else "Les scénarios sont incompatibles ou les données ont changé.")
+                raise APIError(409, message, conflicts)
             if response.status_code in (400, 409):
                 raise APIError(response.status_code, "Cette action est invalide ou le scénario a changé. Vérifiez son état et réessayez.")
             if response.status_code not in (200, 201):
@@ -99,14 +131,103 @@ def publications():
     return items
 
 
-def employees(department_id):
-    data = get("/api/v1/employees", {"department_id": department_id})
+def employees(department_id, search="", retiring=False, offset=0, limit=50):
+    params = {"department_id": department_id, "offset": offset, "limit": limit}
+    if search:
+        params["search"] = search
+    if retiring:
+        params["retiring"] = "1"
+    data = get("/api/v1/employees", params)
     teams = data.get("teams")
-    if not isinstance(teams, list) or not all(
-        isinstance(t, dict) and isinstance(t.get("name"), str) and isinstance(t.get("members"), list)
-        for t in teams
-    ):
+    pagination, totals, filters = data.get("pagination"), data.get("totals"), data.get("filters")
+    salary_visible = data.get("salary_visible")
+    if (not isinstance(teams, list) or type(salary_visible) is not bool
+            or not isinstance(pagination, dict) or not isinstance(totals, dict)
+            or filters != {"search": search, "retiring": retiring}
+            or type(pagination.get("limit")) is not int or pagination["limit"] != limit
+            or type(pagination.get("offset")) is not int or pagination["offset"] != offset
+            or type(pagination.get("total")) is not int or pagination["total"] < 0
+            or (pagination.get("previous_offset") is not None
+                and type(pagination["previous_offset"]) is not int)
+            or (pagination.get("next_offset") is not None
+                and type(pagination["next_offset"]) is not int)
+            or pagination.get("previous_offset") != (max(offset - limit, 0) if offset else None)
+            or pagination.get("next_offset") != (
+                offset + limit if offset + limit < pagination["total"] else None
+            )):
         raise APIError(502, "La liste des effectifs reçue est invalide.")
+    member_ids = []
+    for team in teams:
+        members = team.get("members") if isinstance(team, dict) else None
+        if (not isinstance(team, dict) or type(team.get("id")) is not int or team["id"] <= 0
+                or not isinstance(team.get("name"), str) or type(team.get("headcount")) is not int
+                or team["headcount"] < 0 or not _decimal_text(team.get("etp"))
+                or not isinstance(members, list)):
+            raise APIError(502, "La liste des effectifs reçue est invalide.")
+        if salary_visible and not _decimal_text(team.get("monthly_cost")):
+            raise APIError(502, "Les agrégats salariaux reçus ne respectent pas les droits.")
+        for member in members:
+            if (not isinstance(member, dict) or type(member.get("id")) is not int
+                    or member["id"] <= 0 or type(member.get("retiring")) is not bool
+                    or not _decimal_text(member.get("etp"))):
+                raise APIError(502, "La liste des effectifs reçue est invalide.")
+            salary_fields = {"annual_salary", "monthly_cost"} & set(member)
+            if ((salary_visible and salary_fields != {"annual_salary", "monthly_cost"})
+                    or (not salary_visible and salary_fields)):
+                raise APIError(502, "Les champs de salaire reçus ne respectent pas les droits.")
+            if salary_visible and any(not _decimal_text(member[field]) for field in salary_fields):
+                raise APIError(502, "Les champs de salaire reçus sont invalides.")
+            member_ids.append(member["id"])
+        if (salary_visible != ("monthly_cost" in team)
+                or not isinstance(team.get("etp"), str)):
+            raise APIError(502, "Les agrégats salariaux reçus ne respectent pas les droits.")
+    if (len(member_ids) != min(limit, max(pagination["total"] - offset, 0))
+            or len(set(member_ids)) != len(member_ids)
+            or type(totals.get("people")) is not int or totals["people"] < 0
+            or type(totals.get("retiring_people")) is not int or totals["retiring_people"] < 0
+            or not _decimal_text(totals.get("etp"))):
+        raise APIError(502, "Les totaux des effectifs reçus sont invalides.")
+    total_salary_fields = {"cost", "retiring_cost"} & set(totals)
+    if ((salary_visible and total_salary_fields != {"cost", "retiring_cost"})
+            or (not salary_visible and total_salary_fields)):
+        raise APIError(502, "Les agrégats salariaux reçus ne respectent pas les droits.")
+    if salary_visible and any(not _decimal_text(totals[field]) for field in total_salary_fields):
+        raise APIError(502, "Les agrégats salariaux reçus sont invalides.")
+    return data
+
+
+def _decimal_text(value):
+    return isinstance(value, str) and len(value) <= 32 and re.fullmatch(r"\d+(?:\.\d+)?", value) is not None
+
+
+def reconciliation_preview(scenario_ids):
+    data = post("/api/v1/reconciliations/preview", {"scenario_ids": scenario_ids})
+    returned_ids, scenarios, projections = (
+        data.get("scenario_ids"), data.get("scenarios"), data.get("projections")
+    )
+    if (returned_ids != sorted(scenario_ids) or not isinstance(scenarios, list)
+            or not isinstance(projections, list) or not projections):
+        raise APIError(502, "L'aperçu combiné reçu est invalide.")
+    if (len(scenarios) != len(scenario_ids)
+            or [item.get("id") for item in scenarios if isinstance(item, dict)] != sorted(scenario_ids)
+            or any(not isinstance(item, dict) or type(item.get("id")) is not int
+                   or item["id"] <= 0 or type(item.get("department_id")) is not int
+                   or item["department_id"] <= 0 or not isinstance(item.get("name"), str)
+                   or not isinstance(item.get("department_name"), str) for item in scenarios)):
+        raise APIError(502, "La sélection reçue dans l'aperçu combiné est invalide.")
+    seen = set()
+    for projection in projections:
+        department = projection.get("department") if isinstance(projection, dict) else None
+        months = projection.get("months") if isinstance(projection, dict) else None
+        if (not isinstance(department, dict) or type(department.get("id")) is not int
+                or department["id"] <= 0 or not isinstance(department.get("name"), str)
+                or department["id"] in seen or not isinstance(months, list)):
+            raise APIError(502, "L'aperçu combiné reçu est invalide.")
+        seen.add(department["id"])
+        _validate_projection_months(months, require_baseline_etp=True)
+    coefficient = data.get("charges_coefficient")
+    if not isinstance(coefficient, str) or not re.fullmatch(r"\d+(?:\.\d+)?", coefficient):
+        raise APIError(502, "L'aperçu combiné reçu est invalide.")
     return data
 
 
@@ -129,22 +250,33 @@ def projections(department_id, scenario_id=None):
     department, months = data.get("department"), data.get("months")
     if not isinstance(department, dict) or str(department.get("id")) != department_id or not isinstance(department.get("name"), str) or not isinstance(months, list):
         raise APIError(502, "Les projections reçues sont invalides.")
+    _validate_projection_months(months, convert=True)
+    return data
+
+
+def _validate_projection_months(months, convert=False, require_baseline_etp=False):
     for row in months:
         if not isinstance(row, dict) or not isinstance(row.get("month"), str):
             raise APIError(502, "Les projections reçues sont invalides.")
-        for field in ("baseline", "scenario", "delta", "baseline_nature30", "baseline_external",
-                      "delta_nature30", "delta_external"):
+        values = {}
+        fields = ["baseline", "scenario", "delta", "baseline_nature30", "baseline_external",
+                  "delta_nature30", "delta_external"]
+        if require_baseline_etp or "baseline_etp" in row:
+            fields.append("baseline_etp")
+        for field in fields:
             value = row.get(field)
             if isinstance(value, str) and len(value) <= 32 and re.fullmatch(r"-?\d+(?:\.\d+)?", value):
                 value = Decimal(value)
             if isinstance(value, bool) or not isinstance(value, (int, Decimal)) or not Decimal(value).is_finite() or abs(value) >= Decimal("1e24"):
                 raise APIError(502, "Les projections reçues sont invalides.")
-            row[field] = value
-        if (row["baseline"] != row["baseline_nature30"] + row["baseline_external"]
-                or row["delta"] != row["delta_nature30"] + row["delta_external"]
-                or row["scenario"] != row["baseline"] + row["delta"]):
+            values[field] = value
+            if convert:
+                row[field] = value
+        if (("baseline_etp" in values and values["baseline_etp"] < 0)
+                or values["baseline"] != values["baseline_nature30"] + values["baseline_external"]
+                or values["delta"] != values["delta_nature30"] + values["delta_external"]
+                or values["scenario"] != values["baseline"] + values["delta"]):
             raise APIError(502, "Les projections reçues sont incohérentes.")
-    return data
 
 
 def targets(department_id):

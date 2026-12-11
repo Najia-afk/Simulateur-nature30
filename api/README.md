@@ -33,25 +33,29 @@ Tests (depuis la racine) : `pip install -r requirements-test.txt && python -m py
 
 ## Contrat HTTP v1
 
-Toutes les routes sauf `/health` exigent un Bearer. Cette route renvoie `{"status":"ok"}`
-et ne vérifient que le processus. Réponses JSON, dates `YYYY-MM-DD`, mois `YYYY-MM`, montants CHF en chaînes
-décimales. `Cache-Control: no-store` et `X-Request-ID` sont renvoyés.
+Toutes les routes sauf `/health` et `/ready` exigent un Bearer. `/health` renvoie `{"status":"ok"}` et ne vérifie
+que le processus (vivacité) ; `/ready` exécute `SELECT 1` et renvoie `503 {"status":"unavailable"}` si la base ne
+répond pas (disponibilité ; utilisé par le healthcheck Compose). Réponses JSON, dates `YYYY-MM-DD`, mois `YYYY-MM`,
+montants CHF en chaînes décimales. `Cache-Control: no-store` et `X-Request-ID` sont renvoyés.
 
 | Route | Résultat et autorisation |
 |---|---|
 | `GET /api/v1/departments` | `{departments:[{id,name}]}`. RH/Finance : tous ; manager : le sien. |
-| `GET /api/v1/projections?department_id=1` | `{department,months:[{month,baseline,scenario,delta,...}],publication,charges_coefficient}`. Dernière publication ; avant la première : base seule et `publication:null`. |
+| `GET /api/v1/projections?department_id=1` | `{department,months:[{month,baseline,scenario,delta,...}],publication,charges_coefficient}`. Dernière publication ; avant la première : base seule et `publication:null`. `publication.baseline_current` vaut `false` lorsque la référence du département a changé (import d'effectifs) depuis cette publication : les chiffres publiés restent affichés, une nouvelle publication est attendue. |
 | `GET /api/v1/projections?department_id=1&run_id=1` | Publication historique du département autorisé. |
 | `GET /api/v1/projections?department_id=1&scenario_id=1` | Aperçu d'un scénario sur la base courante (ne publie rien). Champs en plus : `baseline_etp`, `baseline_nature30`, `baseline_external`, `delta_nature30`, `delta_external`. |
 | `GET /api/v1/me` | Identité du jeton : nom, rôles reconnus, département, permissions effectives avec périmètre (`all` ou `department`). Tout compte authentifié. |
 | `GET /api/v1/roles` | Catalogue en lecture seule : permissions, rôles et leurs droits, règles incontournables. Tout compte authentifié. |
-| `GET /api/v1/employees?department_id=1` | Effectifs par équipe : matricule, nom, fonction, âge, ETP, date de retraite (65 ans) ; salaire annuel et coût mensuel seulement avec `salary:read` (RH, Finance, responsable de son département). |
+| `GET /api/v1/employees?department_id=1&limit=50&offset=0&search=...&retiring=1` | Effectifs ordonnés par identifiant, paginés (défaut 50, maximum 100), recherche bornée à 100 caractères et filtre retraite optionnel. Renvoie `pagination`, les `filters`, des membres marqués `retiring`, les agrégats départementaux non filtrés et les agrégats d'équipe ; salaire annuel, coûts et agrégats correspondants seulement avec `salary:read` (RH, Finance, responsable de son département). |
+| `POST /api/v1/roster/import` | RH uniquement (`roster:import`). Importe atomiquement 1–10 000 lignes Golden synthétiques (corps max. 8 MiB), valide les équipes, dates, salaires et ETP, puis upsert les matricules `SYN-####`/`DEMO-####`. Dans la même transaction, la **référence** (`baseline`) de chaque département touché est recalculée à partir des effectifs (événement d'audit `baseline.refresh` par département) et `source_hash` est conservé pour la provenance. `201 {status,run_id,imported_count,refreshed_departments}` nouveau run, `200` rejeu identique, `409` même run ID avec contenu différent. Les brouillons et scénarios approuvés des départements touchés deviennent périmés (empreinte des sources) et doivent être recréés ; les publications existantes restent lisibles et sont signalées `baseline_current:false`. |
+| `POST /api/v1/identity/simulations` | Administrateur de la démo (`identity:simulate`). Corps `{"action":"start"\|"end","persona":"finance"}` ; écrit l'événement d'audit `identity.simulate` / `identity.restore` sous l'identité de l'administrateur. `201`. |
 | `GET /api/v1/targets?department_id=1` | `{teams,employees,horizon}` ; chaque personne : `id,name,team_id,matricule,job_title,etp,age,retirement_date`, jamais de salaire. |
 | `GET /api/v1/scenarios` | `{scenarios,next_offset}` ; chaque scénario porte aussi `department_name`, `target_label`, `author_name`, `decided_by_name` (noms issus des claims du jeton, bornés à 120 caractères) ; filtre `department_id`, `limit` 1–100 (défaut 100), `offset`. |
 | `GET /api/v1/scenarios/<id>` | Détail dans le périmètre autorisé ; 404 sinon. |
 | `POST /api/v1/scenarios` | Manager de son département ; `201` et `{scenario}`. |
 | `POST /api/v1/scenarios/<id>/submit` | Manager auteur du brouillon. |
 | `POST /api/v1/scenarios/<id>/decision` | Finance autre que l'auteur, scénario soumis. Corps `{"decision":"approve"\|"reject","reason":"…"}` ; motif obligatoire pour un refus. |
+| `POST /api/v1/reconciliations/preview` | Finance ; corps `{"scenario_ids":[…]}` (0 à 100 identifiants distincts, tous approuvés). Renvoie les scénarios, les projections mensuelles combinées et le coefficient de charges sans créer une publication ni un événement d'audit de publication. |
 | `POST /api/v1/reconciliations` | Finance ; corps `{"scenario_ids":[…]}` (0 à 100 identifiants distincts, tous approuvés). `201` nouvelle publication, `200` rejeu identique. |
 | `GET /api/v1/reconciliations` | RH/Finance ; historique paginé, du plus récent au plus ancien. |
 | `GET /api/v1/reconciliations/<id>` | RH/Finance ; métadonnées et décisions de la publication. |
@@ -66,10 +70,24 @@ explicite hors périmètre : 403. Erreurs `{error:"…"}` : 400 entrée invalide
 403 interdit, 404 introuvable, 409 transition impossible, 413 corps trop grand. Une erreur interne renvoie un
 500 générique et journalise uniquement la catégorie et l'identifiant de corrélation.
 
-La publication refuse en 409 les scénarios manquants, non approuvés, périmés ou sans empreinte, ainsi que
-tout chevauchement sur le même mois et la même personne entre retraite, changement d'ETP et ajustement
-salarial (`conflicts` avec le code `overlapping_person_month`). Une base incomplète ou un cumul négatif la
-bloque aussi.
+Le corps de l'import Golden est fermé (aucun champ inconnu) : `schema_version: 1`, `run_id` UUID,
+`source_hash` SHA-256 hexadécimal et `employees` (matricule, identité, département/équipe, dates, fonction,
+indicateur manager, ETP et salaire annuel en chaîne décimale). Les matricules sont réservés aux sources de
+démonstration synthétiques et ne peuvent pas écraser les identifiants `N30-*` du seed. Une transaction unique
+met à jour les employés et crée `golden_import_runs` ainsi que l'événement `roster.import`; la table d'audit/run
+ne contient pas le roster ni les salaires. Les identifiants de run sont immuables : rejouer le même ID et le
+même contenu ne modifie rien ; réutiliser l'ID pour un contenu différent est refusé. Une nouvelle exécution
+doit fournir un nouvel UUID.
+
+Le pipeline ne peut ni appeler cette route de lui-même ni atteindre la base applicative. L'importeur
+`scripts/import_golden.py` exige un Bearer RH de courte durée depuis `NATURE30_BEARER_TOKEN`; le jeton ne doit
+jamais être ajouté au JSON, au fichier Golden, à la ligne de commande ou aux logs. La démo N30-S05–S07 ajoute
+300 employés synthétiques aux 49 personnes initialisées, sans créer ni modifier de comptes Keycloak.
+
+L'aperçu combiné et la publication refusent en 409 les scénarios manquants, non approuvés, périmés ou sans
+empreinte, ainsi que tout chevauchement sur le même mois et la même personne entre retraite, changement d'ETP
+et ajustement salarial (`conflicts` avec le code `overlapping_person_month`). Une base incomplète ou un cumul
+négatif les bloque aussi. L'aperçu ne modifie ni l'état publié, ni les runs, ni l'audit.
 
 Exemple de création (toutes les clés sont requises) :
 
@@ -102,11 +120,13 @@ jours calendaires puis arrondi au centime `ROUND_HALF_UP`. Calculs de démonstra
 
 ## Traçabilité
 
-Création, soumission, décision et publication écrivent un événement d'audit (acteur `sub`, cible, horodatage
-UTC, identifiant de corrélation, sans montant ni jeton) dans la même transaction que l'action : l'échec de
-l'audit annule l'action. La publication est sérialisée par verrou de ligne et atomique ; un échec conserve la
-publication précédente. L'empreinte SHA-256 de l'entrée est une empreinte, pas un instantané restaurable des
-sources.
+Création, soumission, décision, publication, import Golden (`roster.import` puis `baseline.refresh` par
+département) et bascule de compte de démonstration (`identity.simulate` / `identity.restore`, sous l'identité de
+l'administrateur) écrivent un événement d'audit (acteur `sub`, cible, horodatage UTC, identifiant de corrélation,
+sans montant ni jeton) dans la même transaction que l'action : l'échec de l'audit annule l'action. La publication
+est sérialisée par verrou de ligne et atomique ; un échec conserve la publication précédente. L'empreinte SHA-256
+de l'entrée est une empreinte, pas un instantané restaurable des sources. Chaque import conserve `run_id`,
+`content_hash` (lignes canoniques) et `source_hash` (manifeste du pipeline).
 
 ## Limites connues
 

@@ -1,7 +1,8 @@
 import time
 import hmac
 import re
-from datetime import date, timedelta
+import secrets
+from datetime import date
 from decimal import Decimal
 from functools import wraps
 
@@ -9,7 +10,7 @@ from flask import Blueprint, current_app, flash, g, redirect, render_template, r
 from werkzeug.exceptions import BadRequest, NotFound
 
 from . import api, personas
-from .identity import IdentityError, end_persona_session, establish_session, persona_token, provider
+from .identity import IdentityError, end_persona_session, end_session_url, establish_session, persona_token, provider
 
 bp = Blueprint("web", __name__)
 
@@ -26,7 +27,8 @@ SCENARIO_PARAMETERS = {
 @bp.app_template_filter("chf")
 def chf(value):
     # Display only; calculations and rounding are the API's responsibility.
-    return f"{Decimal(value):,.2f}".replace(",", " ") + " CHF"
+    # Thousands are grouped with a non-breaking space so an amount never wraps mid-number.
+    return f"{Decimal(value):,.2f}".replace(",", "\u00a0") + " CHF"
 
 
 MONTHS_FR = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
@@ -82,15 +84,29 @@ def _end_persona():
 def _restore_origin():
     """Leave a simulated account: back to the administrator's own token if it is still valid."""
     origin = session.pop("origin", None)
-    session.pop("persona", None)
+    persona = session.pop("persona", None)
     _end_persona()
     if isinstance(origin, dict) and origin.get("expires_at", 0) > time.time():
+        if persona:
+            _record_simulation("end", persona, origin["access_token"])
         session.rotate()
         session["access_token"] = origin["access_token"]
         session["expires_at"] = origin["expires_at"]
+        if origin.get("id_token"):
+            session["id_token"] = origin["id_token"]
         return True
     session.clear()
     return False
+
+
+def _record_simulation(action, persona, token, required=False):
+    """Durable audit of the switcher under the administrator's identity (API event, not only a log line)."""
+    try:
+        api.call("POST", "/api/v1/identity/simulations", payload={"action": action, "persona": persona}, token=token)
+    except api.APIError:
+        current_app.logger.warning("demo_simulation_audit_failed action=%s persona=%s", action, persona)
+        if required:
+            raise
 
 
 def authenticated(view):
@@ -220,7 +236,13 @@ def callback():
 @bp.post("/logout")
 def logout():
     _end_persona()
+    origin = session.get("origin")
+    id_token = session.get("id_token") or (origin.get("id_token") if isinstance(origin, dict) else None)
     session.clear()
+    # Close the Keycloak browser session too, otherwise the next "Se connecter" on a shared
+    # workstation silently reopens the previous account (RP-initiated logout, OIDC Core 1.0).
+    if isinstance(id_token, str) and id_token:
+        return redirect(end_session_url(id_token))
     return redirect(url_for("web.login"))
 
 
@@ -268,6 +290,9 @@ def roles():
 @authenticated
 @requires("projection:read")
 def staff():
+    if (set(request.args) - {"department_id", "limit", "offset", "search", "retiring"}
+            or any(len(request.args.getlist(name)) != 1 for name in request.args)):
+        raise BadRequest()
     departments = api.departments()
     selected = request.args.get("department_id")
     if selected is not None:
@@ -277,19 +302,41 @@ def staff():
             raise BadRequest() from None
     elif departments:
         selected = str(departments[0]["id"])
-    data = api.employees(selected) if selected else None
-    limit = (date.today().replace(day=1) + timedelta(days=731)).isoformat()
+    search = request.args.get("search", "").strip()
+    raw_retiring = request.args.get("retiring")
+    if (raw_retiring not in (None, "1") or len(search) > 100
+            or any(ord(char) < 32 for char in search)):
+        raise BadRequest()
+    retiring = raw_retiring == "1"
+
+    def page_number(name, default, minimum, maximum):
+        values = request.args.getlist(name)
+        if not values:
+            return default
+        value = values[0]
+        if not value.isascii() or not value.isdigit() or len(value) > 7:
+            raise BadRequest()
+        number = int(value)
+        if str(number) != value or not minimum <= number <= maximum:
+            raise BadRequest()
+        return number
+
+    offset = page_number("offset", 0, 0, 9999999)
+    page_size = page_number("limit", 50, 1, 100)
+    data = api.employees(selected, search=search, retiring=retiring,
+                         offset=offset, limit=page_size) if selected else None
     totals = None
     if data:
-        retiring = [m for t in data["teams"] for m in t["members"] if m.get("retirement_date", "9") <= limit]
-        totals = {"people": sum(t.get("headcount", 0) for t in data["teams"]),
-                  "etp": sum((Decimal(t["etp"]) for t in data["teams"]), Decimal("0")),
-                  "cost": sum((Decimal(t["monthly_cost"]) for t in data["teams"] if "monthly_cost" in t), Decimal("0")),
-                  "retiring_people": len(retiring),
-                  "retiring_cost": sum((Decimal(m["monthly_cost"]) * 12 for m in retiring if "monthly_cost" in m),
-                                       Decimal("0"))}
+        totals = {
+            "people": data["totals"]["people"],
+            "etp": Decimal(data["totals"]["etp"]),
+            "retiring_people": data["totals"]["retiring_people"],
+        }
+        if data["salary_visible"]:
+            totals.update(cost=Decimal(data["totals"]["cost"]),
+                          retiring_cost=Decimal(data["totals"]["retiring_cost"]))
     return render_template("staff.html", departments=departments, selected=selected, data=data,
-                           totals=totals, retirement_limit=limit)
+                           totals=totals, search=search, retiring=retiring, offset=offset)
 
 
 @bp.post("/demo/switch")
@@ -302,7 +349,8 @@ def demo_switch():
     if persona is None:
         raise BadRequest()
     origin = session.get("origin") or {"access_token": session["access_token"],
-                                       "expires_at": session["expires_at"]}
+                                       "expires_at": session["expires_at"],
+                                       "id_token": session.get("id_token")}
     # Only an identity that really holds the permission may simulate; checked on the original token.
     holder = api.me(token=origin["access_token"])
     if not any(p["key"] == "identity:simulate" for p in holder["permissions"]):
@@ -311,6 +359,14 @@ def demo_switch():
         token = persona_token(username)
     except IdentityError:
         raise api.APIError(502, "Ce compte de démonstration n'est pas disponible pour le moment.") from None
+    previous = session.get("persona")
+    if previous:
+        _record_simulation("end", previous, origin["access_token"])
+    try:
+        _record_simulation("start", username, origin["access_token"], required=True)
+    except api.APIError:
+        end_persona_session(token.get("refresh_token"))
+        raise api.APIError(502, "La bascule n'a pas pu être journalisée ; elle est annulée.") from None
     _end_persona()
     session.rotate()
     session["origin"] = origin
@@ -318,6 +374,7 @@ def demo_switch():
     session["persona_refresh"] = token.get("refresh_token")
     session["access_token"] = token["access_token"]
     session["expires_at"] = token["expires_at"]
+    session.pop("id_token", None)
     current_app.logger.info("demo_switch admin=%s persona=%s ip=%s", holder["subject"], username, _client_ip())
     flash(f"Vous voyez maintenant l'application en tant que {persona['name']}.")
     return redirect(url_for("web.dashboard"))
@@ -427,6 +484,9 @@ def create_scenario():
         return _creation_form(department_id, values, message, 400)
     if kind == "retirement" and end != last:
         message = f"Pour une retraite, la fin de période doit être le {date.fromisoformat(last):%d/%m/%Y}."
+        return _creation_form(department_id, values, message, 400)
+    if kind == "retirement" and date.fromisoformat(start).day != 1:
+        message = "Pour une retraite, la date de départ est le 1er jour du mois qui suit l'âge de référence."
         return _creation_form(department_id, values, message, 400)
     payload = {
         "department_id": department, "name": name, "reason": reason, "kind": kind,
@@ -546,30 +606,32 @@ def _reconciliation_page(offset):
     return approved, next_offset
 
 
-def _reconciliation_selection(form):
-    offset = _reconciliation_offset(form)
-    modes = form.getlist("mode")
-    if len(modes) != 1 or modes[0] not in ("scenarios", "base"):
-        raise BadRequest()
-    raw_ids = form.getlist("scenario_id")
-    if len(raw_ids) > 100:
-        raise BadRequest()
-    try:
-        ids = [_positive_id(value) for value in raw_ids]
-    except ValueError:
-        raise BadRequest() from None
-    if (len(set(ids)) != len(ids) or any(str(i) != value for i, value in zip(ids, raw_ids))
-            or (modes[0] == "base" and ids) or (modes[0] == "scenarios" and not ids)):
-        raise BadRequest()
-    return offset, modes[0], sorted(ids)
+def _reconciliation_stack():
+    ids = session.get("reconciliation_stack", [])
+    items = session.get("reconciliation_stack_items", [])
+    if not isinstance(ids, list) or not isinstance(items, list):
+        raise api.APIError(400, "La sélection a expiré ou est invalide. Videz-la puis recommencez.")
+    item_ids = [item.get("id") for item in items if isinstance(item, dict)]
+    if (len(ids) > 100
+            or any(type(value) is not int or not 0 < value <= 2147483647 for value in ids)
+            or any(not isinstance(item, dict) or type(item.get("id")) is not int
+                   or not 0 < item["id"] <= 2147483647
+                   or any(item.get(field) is not None and not isinstance(item.get(field), str)
+                          for field in ("name", "department_name", "target_label", "author_name"))
+                   for item in items)
+            or len(set(ids)) != len(ids) or sorted(item_ids) != sorted(ids)
+            or len(item_ids) != len(items)):
+        raise api.APIError(400, "La sélection a expiré ou est invalide. Videz-la puis recommencez.")
+    return sorted(ids), items
 
 
-def _reconciliation_checked_page(offset, ids):
-    approved, _ = _reconciliation_page(offset)
-    by_id = {item["id"]: item for item in approved}
-    if any(scenario_id not in by_id for scenario_id in ids):
-        raise api.APIError(409, "La page ou l'état des scénarios a changé. Recommencez votre sélection.")
-    return [by_id[scenario_id] for scenario_id in ids]
+def _render_reconciliation_page(offset, error=None, conflicts=None, status=200):
+    approved, next_offset = _reconciliation_page(offset)
+    stack_ids, stack_items = _reconciliation_stack()
+    return render_template(
+        "reconciliation.html", scenarios=approved, offset=offset, next_offset=next_offset,
+        selected_ids=stack_ids, selected=stack_items, error=error, conflicts=conflicts or [],
+    ), status
 
 
 @bp.get("/reconciliations")
@@ -582,45 +644,118 @@ def reconciliations():
         if set(request.args) != {"offset"}:
             raise BadRequest()
         offset = _reconciliation_offset(request.args)
-    approved, next_offset = _reconciliation_page(offset)
-    return render_template("reconciliation.html", scenarios=approved, offset=offset,
-                           next_offset=next_offset)
+    return _render_reconciliation_page(offset)
+
+
+@bp.post("/reconciliations/stack")
+@authenticated
+@requires("reconciliation:publish")
+def update_reconciliation_stack():
+    if set(request.form) - {"csrf_token", "offset", "scenario_id"}:
+        raise BadRequest()
+    offset = _reconciliation_offset(request.form)
+    raw_ids = request.form.getlist("scenario_id")
+    if len(raw_ids) > 100:
+        raise BadRequest()
+    try:
+        selected_ids = [_positive_id(value) for value in raw_ids]
+    except ValueError:
+        raise BadRequest() from None
+    if (len(set(selected_ids)) != len(selected_ids)
+            or any(str(value) != raw for value, raw in zip(selected_ids, raw_ids))):
+        raise BadRequest()
+    approved, _ = _reconciliation_page(offset)
+    page_items = {item["id"]: item for item in approved}
+    if not set(selected_ids).issubset(page_items):
+        raise api.APIError(409, "La page ou l'état des scénarios a changé. Actualisez la sélection.")
+    current_ids, current_items = _reconciliation_stack()
+    page_ids = set(page_items)
+    next_ids = sorted((set(current_ids) - page_ids) | set(selected_ids))
+    if len(next_ids) > 100:
+        return _render_reconciliation_page(
+            offset, "La sélection est limitée à 100 scénarios. Retirez-en avant d'en ajouter.", status=400
+        )
+    next_items = {item["id"]: item for item in current_items if item["id"] not in page_ids}
+    next_items.update({scenario_id: page_items[scenario_id] for scenario_id in selected_ids})
+    session["reconciliation_stack"] = next_ids
+    session["reconciliation_stack_items"] = [next_items[scenario_id] for scenario_id in next_ids]
+    return redirect(url_for("web.reconciliations", offset=offset))
+
+
+@bp.post("/reconciliations/stack/clear")
+@authenticated
+@requires("reconciliation:publish")
+def clear_reconciliation_stack():
+    if set(request.form) - {"csrf_token", "offset"}:
+        raise BadRequest()
+    offset = _reconciliation_offset(request.form)
+    session.pop("reconciliation_stack", None)
+    session.pop("reconciliation_stack_items", None)
+    return redirect(url_for("web.reconciliations", offset=offset))
 
 
 @bp.post("/reconciliations/prepare")
 @authenticated
+@requires("reconciliation:publish")
 def prepare_reconciliation():
-    session.pop("pending_reconciliation", None)
-    if set(request.form) - {"csrf_token", "offset", "mode", "scenario_id"}:
+    if set(request.form) - {"csrf_token", "offset", "mode"}:
         raise BadRequest()
+    offset = _reconciliation_offset(request.form)
+    modes = request.form.getlist("mode")
+    if len(modes) != 1 or modes[0] not in ("scenarios", "base"):
+        raise BadRequest()
+    mode = modes[0]
+    stack_ids, _ = _reconciliation_stack()
+    ids = stack_ids if mode == "scenarios" else []
+    if mode == "scenarios" and not ids:
+        return _render_reconciliation_page(offset, "Ajoutez au moins un scénario approuvé à la sélection.", status=400)
     try:
-        offset, mode, ids = _reconciliation_selection(request.form)
-    except BadRequest:
-        return render_template(
-            "reconciliation_result.html",
-            error="Sélection invalide : choisissez des scénarios approuvés sur cette page, ou explicitement la base seule.",
-        ), 400
-    selected = _reconciliation_checked_page(offset, ids)
-    session["pending_reconciliation"] = {"offset": offset, "mode": mode, "ids": ids,
-                                         "selected": selected}
+        preview = api.reconciliation_preview(ids)
+    except api.APIError as error:
+        if error.status == 401:
+            session.clear()
+        return _render_reconciliation_page(offset, error.message, error.conflicts, error.status)
+    confirmation_id = secrets.token_urlsafe(24)
+    session["pending_reconciliation"] = {
+        "offset": offset, "mode": mode, "ids": ids, "stack_ids": stack_ids,
+        "preview": preview, "confirmation_id": confirmation_id,
+    }
     return render_template("reconciliation_confirm.html", offset=offset, mode=mode,
-                           selected=selected)
+                           selected=preview["scenarios"], projections=preview["projections"],
+                           confirmation_id=confirmation_id)
 
 
 @bp.post("/reconciliations/confirm")
 @authenticated
+@requires("reconciliation:publish")
 def confirm_reconciliation():
     pending = session.pop("pending_reconciliation", None)
-    if set(request.form) - {"csrf_token", "offset", "mode", "scenario_id", "confirm"}:
+    if set(request.form) - {"csrf_token", "confirm", "confirmation_id"}:
         raise BadRequest()
-    offset, mode, ids = _reconciliation_selection(request.form)
     if (request.form.getlist("confirm") != ["yes"] or not isinstance(pending, dict)
-            or pending.get("offset") != offset or pending.get("mode") != mode
-            or pending.get("ids") != ids):
+            or type(pending.get("offset")) is not int or pending.get("mode") not in ("scenarios", "base")
+            or not isinstance(pending.get("ids"), list) or not isinstance(pending.get("stack_ids"), list)
+            or not isinstance(pending.get("preview"), dict)
+            or not isinstance(pending.get("confirmation_id"), str)
+            or request.form.getlist("confirmation_id") != [pending["confirmation_id"]]):
         raise BadRequest()
-    selected = _reconciliation_checked_page(offset, ids)
-    if selected != pending.get("selected"):
-        raise api.APIError(409, "La page ou les noms des scénarios ont changé. Recommencez votre sélection.")
+    offset, mode, ids = pending["offset"], pending["mode"], pending["ids"]
+    stack_ids, _ = _reconciliation_stack()
+    if pending["stack_ids"] != stack_ids or (mode == "scenarios" and ids != stack_ids):
+        raise api.APIError(409, "La sélection a changé. Prévisualisez-la de nouveau avant publication.")
+    try:
+        latest_preview = api.reconciliation_preview(ids)
+    except api.APIError as error:
+        if error.status == 401:
+            session.clear()
+        return render_template("reconciliation_result.html", error=error.message,
+                               conflicts=error.conflicts, offset=offset), error.status
+    if latest_preview != pending["preview"]:
+        return render_template(
+            "reconciliation_result.html",
+            error="Les données ou la sélection ont changé depuis l'aperçu. Vérifiez à nouveau avant publication.",
+            conflicts=[], offset=offset,
+        ), 409
     try:
         result = api.post("/api/v1/reconciliations", {"scenario_ids": ids})
     except api.APIError as error:
@@ -632,12 +767,17 @@ def confirm_reconciliation():
             if error.status == 401:
                 session.clear()
             message = error.message
-        return render_template("reconciliation_result.html", error=message), error.status
+        return render_template("reconciliation_result.html", error=message,
+                               conflicts=error.conflicts, offset=offset), error.status
     result = result.get("reconciliation")
     if (not isinstance(result, dict) or type(result.get("version")) is not int
             or result["version"] < 1 or type(result.get("replayed")) is not bool):
         return render_template(
             "reconciliation_result.html",
             error="La publication a peut-être réussi, mais la réponse est invalide. Vérifiez la projection avant de réessayer.",
+            conflicts=[], offset=offset,
         ), 502
+    if mode == "scenarios":
+        session.pop("reconciliation_stack", None)
+        session.pop("reconciliation_stack_items", None)
     return render_template("reconciliation_result.html", result=result)

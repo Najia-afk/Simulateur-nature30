@@ -17,6 +17,7 @@ __pycache__/
 *.p12
 *.pfx
 *.sql
+!data_pipeline/models/*.sql
 *.dump
 nature30-local-ca.*
 

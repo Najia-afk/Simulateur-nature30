@@ -1,0 +1,7 @@
+dbt-core==1.12.8
+dbt-duckdb==1.11.1
+duckdb==2.0.1
+adbc-driver-postgresql==1.13.0
+psycopg[binary]==3.3.10
+pyarrow==26.0.1
+PyYAML==6.0.4

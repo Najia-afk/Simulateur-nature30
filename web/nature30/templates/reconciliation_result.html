@@ -4,11 +4,16 @@
 <section class="card projection">
   {% if error %}
   <h1>Publication non confirmée</h1><p role="alert">{{ error }}</p>
+  {% if conflicts %}
+  <ul class="plain" aria-label="Conflits détectés">{% for conflict in conflicts %}
+    <li>Scénarios en conflit : {{ conflict.scenario_ids | join(", ") }}</li>
+  {% endfor %}</ul>
+  {% endif %}
   {% else %}
   <h1>Publication confirmée</h1>
   <p>Version {{ result.version }}{% if result.replayed %} · publication identique déjà existante{% else %} · nouvelle publication{% endif %}.</p>
   {% endif %}
-  <a class="button button-outline" href="{{ url_for('web.reconciliations') }}">Retour à la réconciliation</a>
+  <a class="button button-outline" href="{{ url_for('web.reconciliations', offset=offset or 0) }}">Retour à la réconciliation</a>
   <a class="button button-outline" href="{{ url_for('web.dashboard') }}">Voir la projection</a>
 </section>
 {% endblock %}

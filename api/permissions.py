@@ -12,6 +12,7 @@ PERMISSIONS = {
     "reconciliation:publish": "Publier une sélection de scénarios",
     "reconciliation:read": "Consulter l'historique des publications",
     "salary:read": "Voir les salaires et coûts individuels (son département pour un responsable)",
+    "roster:import": "Importer un roster Golden validé",
     "identity:simulate": "Simuler un compte de démonstration (mode démo)",
 }
 
@@ -25,7 +26,8 @@ ROLES = {
     },
     "hr": {
         "label": "Ressources humaines",
-        "grants": {"projection:read": "all", "reconciliation:read": "all", "salary:read": "all"},
+        "grants": {"projection:read": "all", "reconciliation:read": "all", "salary:read": "all",
+                   "roster:import": "all"},
     },
     "finance": {
         "label": "Finance",
@@ -43,6 +45,7 @@ INVARIANTS = (
     "Une personne Finance ne décide jamais de son propre scénario.",
     "Un responsable ne soumet que les brouillons dont il est l'auteur.",
     "Seuls les scénarios approuvés peuvent être publiés ; la publication remplace le jeu publié.",
+    "Seul le rôle RH peut importer un roster Golden validé via l'API.",
     "Le rôle administrateur n'a aucun accès métier par lui-même : en mode démo uniquement, il peut simuler un compte, ce qui est journalisé.",
 )
 

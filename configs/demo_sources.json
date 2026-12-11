@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "description": "Fictional, synthetic demonstration records only; employee keys are not national identifiers.",
+  "sources": {
+    "hr_directory": {
+      "kind": "csv",
+      "location": "../data_pipeline/demo_sources/hr_directory.csv",
+      "mapping": {
+        "matricule": "employee_key",
+        "first_name": "given_name",
+        "last_name": "family_name",
+        "birth_date": "date_of_birth",
+        "hire_date": "employment_start",
+        "department": "department_name",
+        "team": "team_name",
+        "job_title": "position_title",
+        "is_manager": "manager_flag",
+        "etp": "activity_rate"
+      }
+    },
+    "finance_payroll": {
+      "kind": "csv",
+      "location": "../data_pipeline/demo_sources/finance_payroll.csv",
+      "mapping": {
+        "matricule": "person_ref",
+        "department": "cost_department",
+        "team": "cost_team",
+        "job_title": "payroll_role",
+        "annual_salary": "annual_gross_100pct",
+        "currency": "pay_currency"
+      },
+      "salary_basis": "Gross annual CHF salary at 100% activity, including 13 monthly payments."
+    }
+  },
+  "join": {
+    "left_source": "hr_directory",
+    "left_column": "employee_key",
+    "right_source": "finance_payroll",
+    "right_column": "person_ref"
+  },
+  "mdm_policy": {
+    "match_key": "matricule",
+    "employee_master_source": "hr_directory",
+    "employee_master_model": "stg_demo_hr",
+    "compensation_source": "finance_payroll",
+    "compensation_model": "stg_demo_finance",
+    "conflict_action": "reject"
+  },
+  "silver": {
+    "kind": "adbc_postgres",
+    "dsn_env": "NATURE30_SILVER_DSN",
+    "schema": "nature30_silver"
+  },
+  "models": [
+    "stg_demo_hr",
+    "stg_demo_finance",
+    "demo_golden_roster",
+    "demo_roster_quality"
+  ],
+  "quality_rules": {
+    "allowed_currency": "CHF",
+    "fte_min": "0.10",
+    "fte_max": "1.00",
+    "salary_min_chf": "50000.00",
+    "salary_max_chf": "200000.00",
+    "minimum_age_at_hire": 18
+  }
+}

@@ -78,11 +78,18 @@ def test_real_api_scenario_create_preview_and_isolation(store, monkeypatch, kind
         return client
 
     manager = client_for(["manager"], 1)
+    if kind == "recruitment":
+        staff_page = manager.get(
+            "/effectifs?department_id=1&search=Rochat&limit=1", base_url="https://web.example"
+        )
+        assert staff_page.status_code == 200 and b"Isabelle Rochat" in staff_page.data
+        assert "1 résultat".encode() in staff_page.data
     form = manager.get("/scenarios/new", base_url="https://web.example")
     assert form.status_code == 200 and "Isabelle Rochat".encode() in form.data
     csrf = re.search(rb'name="csrf_token" value="([^"]+)"', form.data).group(1).decode()
     data = {"csrf_token": csrf, "department_id": "1", "name": "Renfort", "reason": "Besoin fictif",
-            "kind": kind, "target": target, "start_date": "2026-01-16",
+            "kind": kind, "target": target,
+            "start_date": "2026-02-01" if kind == "retirement" else "2026-01-16",
             "end_date": "2027-12-31" if kind == "retirement" else "2026-12-31", **parameters}
     if kind == "recruitment":
         invalid = dict(data, monthly_salary="1000001")
@@ -109,11 +116,19 @@ def test_real_api_scenario_create_preview_and_isolation(store, monkeypatch, kind
         assert confirm.status_code == 200 and b"Renfort" in confirm.data and b"Besoin fictif" in confirm.data
         decision["confirm"] = "yes"
         assert finance.post("/scenarios/1/decision", data=decision, headers=headers, base_url="https://web.example").status_code == 302
-        fields = {"csrf_token": finance_csrf, "offset": "0", "mode": "scenarios", "scenario_id": "1"}
+        fields = {"csrf_token": finance_csrf, "offset": "0", "scenario_id": "1"}
+        stacked = finance.post("/reconciliations/stack", data=fields, headers=headers,
+                               base_url="https://web.example")
+        assert stacked.status_code == 302
+        fields = {"csrf_token": finance_csrf, "offset": "0", "mode": "scenarios"}
         prepare = finance.post("/reconciliations/prepare", data=fields, headers=headers, base_url="https://web.example")
         assert prepare.status_code == 200 and b"Renfort" in prepare.data
-        fields["confirm"] = "yes"
-        published = finance.post("/reconciliations/confirm", data=fields, headers=headers, base_url="https://web.example")
+        published = finance.post("/reconciliations/confirm",
+                                 data={"csrf_token": finance_csrf, "confirm": "yes",
+                                       "confirmation_id": re.search(
+                                           rb'name="confirmation_id" value="([^"]+)"', prepare.data
+                                       ).group(1).decode()},
+                                 headers=headers, base_url="https://web.example")
         assert published.status_code == 200 and b"Version 1" in published.data
         dashboard = finance.get("/?department_id=1", base_url="https://web.example")
         assert dashboard.status_code == 200 and "Publication · version 1".encode() in dashboard.data

@@ -4,26 +4,53 @@
 <div class="page-heading"><div><p class="eyebrow">FINANCE · PUBLICATION</p><h1>Réconcilier les scénarios</h1></div></div>
 <section class="card projection">
   <p class="notice"><strong>Attention :</strong> la publication remplace le jeu publié pour tous les départements.
-    Seuls les scénarios sélectionnés sur cette page seront inclus ; les autres publications et scénarios approuvés ne sont pas automatiquement repris.</p>
-  <p class="notice">{% if offset %}Page {{ offset // 100 + 1 }} · {% endif %}Seuls les scénarios approuvés listés ici peuvent être sélectionnés ensemble.</p>
+    Vérifiez la composition complète avant confirmation. La sélection est conservée entre les pages de scénarios.</p>
+  {% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
+  {% if conflicts %}
+  <ul class="plain" aria-label="Conflits détectés">{% for conflict in conflicts %}
+    <li>Scénarios en conflit : {{ conflict.scenario_ids | join(", ") }}</li>
+  {% endfor %}</ul>
+  {% endif %}
+  <section aria-labelledby="selected-scenarios-heading">
+    <h2 id="selected-scenarios-heading">Sélection · <span aria-live="polite">{{ selected|length }} scénario{% if selected|length != 1 %}s{% endif %}</span></h2>
+    {% if selected %}
+    <ul class="scenario-options">{% for item in selected %}
+      <li><span>{{ item.name }}<small class="subline">{{ item.department_name or '' }}{% if item.target_label %} · {{ item.target_label }}{% endif %}{% if item.author_name %} · par {{ item.author_name }}{% endif %}</small></span></li>
+    {% endfor %}</ul>
+    <form method="post" action="{{ url_for('web.clear_reconciliation_stack') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="offset" value="{{ offset }}">
+      <button class="button button-outline" type="submit">Vider la sélection</button>
+    </form>
+    {% else %}<p>Aucun scénario sélectionné.</p>{% endif %}
+  </section>
+
+  <section aria-labelledby="approved-scenarios-heading">
+    <h2 id="approved-scenarios-heading">Scénarios approuvés</h2>
+    <p class="notice">{% if offset %}Page {{ offset // 100 + 1 }} · {% endif %}Sélectionnez des scénarios sur plusieurs pages, puis mettez à jour la sélection.</p>
+    <form method="post" action="{{ url_for('web.update_reconciliation_stack') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="offset" value="{{ offset }}">
+      {% if scenarios %}
+      <ul class="scenario-options">{% for item in scenarios %}
+        <li><label><input type="checkbox" name="scenario_id" value="{{ item.id }}" {% if item.id in selected_ids %}checked{% endif %}>
+          <span>{{ item.name }}<small class="subline">{{ item.department_name or '' }}{% if item.target_label %} · {{ item.target_label }}{% endif %}{% if item.author_name %} · par {{ item.author_name }}{% endif %}</small></span></label></li>
+      {% endfor %}</ul>
+      {% else %}<p>Aucun scénario approuvé sur cette page.</p>{% endif %}
+      <button class="button button-outline" type="submit">Mettre à jour la sélection</button>
+    </form>
+    <nav class="pagination" aria-label="Pagination des scénarios approuvés">
+      {% if offset %}<a class="button button-outline" href="{{ url_for('web.reconciliations', offset=offset - 100) }}">Page précédente</a>{% endif %}
+      {% if next_offset is not none %}<a class="button button-outline" href="{{ url_for('web.reconciliations', offset=next_offset) }}">Page suivante</a>{% endif %}
+    </nav>
+  </section>
+
   <form method="post" action="{{ url_for('web.prepare_reconciliation') }}" class="reconciliation-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="offset" value="{{ offset }}">
-    <fieldset><legend>Choisir explicitement le jeu à publier</legend>
-      <label class="selection-choice"><input type="radio" name="mode" value="scenarios" required> Scénarios sélectionnés sur cette page</label>
-      {% if scenarios %}
-      <ul class="scenario-options">{% for item in scenarios %}
-        <li><label><input type="checkbox" name="scenario_id" value="{{ item.id }}" data-selects="scenarios"> <span>{{ item.name }}<small class="subline">{{ item.department_name or '' }}{% if item.target_label %} · {{ item.target_label }}{% endif %}{% if item.author_name %} · par {{ item.author_name }}{% endif %}</small></span></label></li>
-      {% endfor %}</ul>
-      {% else %}<p>Aucun scénario approuvé sur cette page.</p>{% endif %}
-      <label class="selection-choice"><input type="radio" name="mode" value="base" required> Publier uniquement la base, sans scénario</label>
-    </fieldset>
-    <button class="button button-dark" type="submit">Vérifier et continuer</button>
+    <button class="button button-dark" type="submit" name="mode" value="scenarios" {% if not selected %}disabled{% endif %}>Prévisualiser la sélection</button>
+    <button class="button button-outline" type="submit" name="mode" value="base">Prévisualiser la base seule</button>
   </form>
-  <nav class="pagination" aria-label="Pagination">
-    {% if offset %}<a class="button button-outline" href="{{ url_for('web.reconciliations', offset=offset - 100) }}">Page précédente</a>{% endif %}
-    {% if next_offset is not none %}<a class="button button-outline" href="{{ url_for('web.reconciliations', offset=next_offset) }}">Page suivante</a>{% endif %}
-  </nav>
-  <p class="notice">Seule la Finance peut publier. Les droits et les conflits sont vérifiés au moment de la publication.</p>
+  <p class="notice">Seule la Finance peut publier. Les droits, les conflits et les données sont vérifiés avant confirmation.</p>
 </section>
 {% endblock %}

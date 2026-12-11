@@ -1,6 +1,6 @@
 import time
 import math
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 
 import requests
 from authlib.integrations.flask_client import OAuth
@@ -113,6 +113,7 @@ def establish_session(token):
     userinfo = token.get("userinfo")
     access = token.get("access_token")
     expiry = token.get("expires_at")
+    id_token = token.get("id_token")
     if not isinstance(userinfo, dict) or not userinfo.get("sub") or not isinstance(access, str) or not access:
         raise IdentityError()
     if isinstance(expiry, bool) or not isinstance(expiry, (int, float)) or not math.isfinite(expiry) or expiry <= time.time():
@@ -121,4 +122,19 @@ def establish_session(token):
     session.rotate()
     session["access_token"] = access
     session["expires_at"] = expiry
+    # Kept server-side only, to end the Keycloak browser session on logout (RP-initiated logout).
+    if isinstance(id_token, str) and 0 < len(id_token) <= 8192:
+        session["id_token"] = id_token
     session.permanent = True
+
+
+def end_session_url(id_token):
+    """Keycloak end-session URL; the browser lands back on our login page afterwards."""
+    config = current_app.config
+    origin = urlparse(config["OIDC_REDIRECT_URI"])
+    query = urlencode({
+        "id_token_hint": id_token,
+        "client_id": config["OIDC_CLIENT_ID"],
+        "post_logout_redirect_uri": f"{origin.scheme}://{origin.netloc}/login",
+    })
+    return config["OIDC_ISSUER"] + "/protocol/openid-connect/logout?" + query

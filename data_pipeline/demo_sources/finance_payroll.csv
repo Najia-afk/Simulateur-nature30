@@ -1,0 +1,301 @@
+person_ref,cost_department,cost_team,payroll_role,annual_gross_100pct,pay_currency
+SYN-0001,Finance,Comptabilité,Directrice Finance,168000.00,CHF
+SYN-0002,Finance,Contrôle de gestion,Responsable contrôle de gestion,128000.00,CHF
+SYN-0003,Finance,Trésorerie,Trésorier,124000.00,CHF
+SYN-0004,RH,Recrutement,Directrice des ressources humaines,162000.00,CHF
+SYN-0005,RH,Paie et administration,Responsable paie et administration,115000.00,CHF
+SYN-0006,RH,Développement RH,Responsable développement RH,120000.00,CHF
+SYN-0007,RH,Relations sociales,Responsable relations sociales,126000.00,CHF
+SYN-0008,IT,Infrastructure,Directeur des systèmes d'information,172000.00,CHF
+SYN-0009,IT,Développement,Responsable développement,138000.00,CHF
+SYN-0010,IT,Support utilisateurs,Responsable support utilisateurs,108000.00,CHF
+SYN-0011,IT,Sécurité,Responsable sécurité de l'information,128000.00,CHF
+SYN-0012,Finance,Comptabilité,Comptable senior,102000.00,CHF
+SYN-0013,Finance,Contrôle de gestion,Contrôleuse de gestion senior,112000.00,CHF
+SYN-0014,Finance,Trésorerie,Gestionnaire de trésorerie,94000.00,CHF
+SYN-0015,RH,Recrutement,Chargée de recrutement,92000.00,CHF
+SYN-0016,RH,Paie et administration,Gestionnaire paie senior,92000.00,CHF
+SYN-0017,RH,Développement RH,Conseillère formation,98000.00,CHF
+SYN-0018,RH,Relations sociales,Juriste RH,110000.00,CHF
+SYN-0019,IT,Infrastructure,Ingénieur systèmes senior,118000.00,CHF
+SYN-0020,IT,Développement,Architecte logiciel,132000.00,CHF
+SYN-0021,IT,Support utilisateurs,Technicien support niveau 2,90000.00,CHF
+SYN-0022,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0023,Finance,Comptabilité,Comptable,91000.00,CHF
+SYN-0024,Finance,Contrôle de gestion,Contrôleur de gestion,99000.00,CHF
+SYN-0025,Finance,Trésorerie,Assistant trésorerie,70000.00,CHF
+SYN-0026,RH,Recrutement,Assistante recrutement,71000.00,CHF
+SYN-0027,RH,Paie et administration,Gestionnaire paie,84000.00,CHF
+SYN-0028,RH,Développement RH,Chargé de développement RH,94000.00,CHF
+SYN-0029,RH,Relations sociales,Conseillère santé et sécurité,90000.00,CHF
+SYN-0030,IT,Infrastructure,Ingénieure systèmes,102000.00,CHF
+SYN-0031,IT,Développement,Développeuse senior,119000.00,CHF
+SYN-0032,IT,Support utilisateurs,Technicien support,78000.00,CHF
+SYN-0033,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0034,Finance,Comptabilité,Comptable,86000.00,CHF
+SYN-0035,Finance,Contrôle de gestion,Analyste financière,85000.00,CHF
+SYN-0036,Finance,Trésorerie,Gestionnaire de trésorerie,94000.00,CHF
+SYN-0037,RH,Recrutement,Chargé de recrutement,91000.00,CHF
+SYN-0038,RH,Paie et administration,Gestionnaire administration du personnel,80000.00,CHF
+SYN-0039,RH,Développement RH,Chargée de mobilité,88000.00,CHF
+SYN-0040,RH,Relations sociales,Assistante relations sociales,76000.00,CHF
+SYN-0041,IT,Infrastructure,Administrateur réseaux,95000.00,CHF
+SYN-0042,IT,Développement,Développeur,100000.00,CHF
+SYN-0043,IT,Support utilisateurs,Technicienne support,74000.00,CHF
+SYN-0044,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0045,Finance,Comptabilité,Assistante comptable,72000.00,CHF
+SYN-0046,Finance,Contrôle de gestion,Contrôleuse de gestion senior,112000.00,CHF
+SYN-0047,Finance,Trésorerie,Assistant trésorerie,70000.00,CHF
+SYN-0048,RH,Recrutement,Chargée de recrutement,92000.00,CHF
+SYN-0049,RH,Paie et administration,Assistant administration du personnel,68000.00,CHF
+SYN-0050,RH,Développement RH,Conseiller carrières,91000.00,CHF
+SYN-0051,RH,Relations sociales,Juriste RH,110000.00,CHF
+SYN-0052,IT,Infrastructure,Ingénieur systèmes senior,118000.00,CHF
+SYN-0053,IT,Développement,Développeuse junior,84000.00,CHF
+SYN-0054,IT,Support utilisateurs,Technicien support niveau 2,90000.00,CHF
+SYN-0055,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0056,Finance,Comptabilité,Comptable senior,102000.00,CHF
+SYN-0057,Finance,Contrôle de gestion,Contrôleur de gestion,99000.00,CHF
+SYN-0058,Finance,Trésorerie,Gestionnaire de trésorerie,94000.00,CHF
+SYN-0059,RH,Recrutement,Assistante recrutement,71000.00,CHF
+SYN-0060,RH,Paie et administration,Gestionnaire paie,83000.00,CHF
+SYN-0061,RH,Développement RH,Conseillère formation,98000.00,CHF
+SYN-0062,RH,Relations sociales,Conseillère santé et sécurité,90000.00,CHF
+SYN-0063,IT,Infrastructure,Ingénieure systèmes,102000.00,CHF
+SYN-0064,IT,Développement,Développeur,98000.00,CHF
+SYN-0065,IT,Support utilisateurs,Technicien support,78000.00,CHF
+SYN-0066,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0067,Finance,Comptabilité,Comptable,91000.00,CHF
+SYN-0068,Finance,Contrôle de gestion,Analyste financière,85000.00,CHF
+SYN-0069,Finance,Trésorerie,Assistant trésorerie,70000.00,CHF
+SYN-0070,RH,Recrutement,Chargé de recrutement,91000.00,CHF
+SYN-0071,RH,Paie et administration,Gestionnaire paie senior,92000.00,CHF
+SYN-0072,RH,Développement RH,Chargé de développement RH,94000.00,CHF
+SYN-0073,RH,Relations sociales,Assistante relations sociales,76000.00,CHF
+SYN-0074,IT,Infrastructure,Administrateur réseaux,95000.00,CHF
+SYN-0075,IT,Développement,Architecte logiciel,132000.00,CHF
+SYN-0076,IT,Support utilisateurs,Technicienne support,74000.00,CHF
+SYN-0077,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0078,Finance,Comptabilité,Comptable,86000.00,CHF
+SYN-0079,Finance,Contrôle de gestion,Contrôleuse de gestion senior,112000.00,CHF
+SYN-0080,Finance,Trésorerie,Gestionnaire de trésorerie,94000.00,CHF
+SYN-0081,RH,Recrutement,Chargée de recrutement,92000.00,CHF
+SYN-0082,RH,Paie et administration,Gestionnaire paie,84000.00,CHF
+SYN-0083,RH,Développement RH,Chargée de mobilité,88000.00,CHF
+SYN-0084,RH,Relations sociales,Juriste RH,110000.00,CHF
+SYN-0085,IT,Infrastructure,Ingénieur systèmes senior,118000.00,CHF
+SYN-0086,IT,Développement,Développeuse senior,119000.00,CHF
+SYN-0087,IT,Support utilisateurs,Technicien support niveau 2,90000.00,CHF
+SYN-0088,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0089,Finance,Comptabilité,Assistante comptable,72000.00,CHF
+SYN-0090,Finance,Contrôle de gestion,Contrôleur de gestion,99000.00,CHF
+SYN-0091,Finance,Trésorerie,Assistant trésorerie,70000.00,CHF
+SYN-0092,RH,Recrutement,Assistante recrutement,71000.00,CHF
+SYN-0093,RH,Paie et administration,Gestionnaire administration du personnel,80000.00,CHF
+SYN-0094,RH,Développement RH,Conseiller carrières,91000.00,CHF
+SYN-0095,RH,Relations sociales,Conseillère santé et sécurité,90000.00,CHF
+SYN-0096,IT,Infrastructure,Ingénieure systèmes,102000.00,CHF
+SYN-0097,IT,Développement,Développeur,100000.00,CHF
+SYN-0098,IT,Support utilisateurs,Technicien support,78000.00,CHF
+SYN-0099,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0100,Finance,Comptabilité,Comptable senior,102000.00,CHF
+SYN-0101,Finance,Contrôle de gestion,Analyste financière,85000.00,CHF
+SYN-0102,Finance,Trésorerie,Gestionnaire de trésorerie,94000.00,CHF
+SYN-0103,RH,Recrutement,Chargé de recrutement,91000.00,CHF
+SYN-0104,RH,Paie et administration,Assistant administration du personnel,68000.00,CHF
+SYN-0105,RH,Développement RH,Conseillère formation,98000.00,CHF
+SYN-0106,RH,Relations sociales,Assistante relations sociales,76000.00,CHF
+SYN-0107,IT,Infrastructure,Administrateur réseaux,95000.00,CHF
+SYN-0108,IT,Développement,Développeuse junior,84000.00,CHF
+SYN-0109,IT,Support utilisateurs,Technicienne support,74000.00,CHF
+SYN-0110,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0111,Finance,Comptabilité,Comptable,91000.00,CHF
+SYN-0112,Finance,Contrôle de gestion,Contrôleuse de gestion senior,112000.00,CHF
+SYN-0113,Finance,Trésorerie,Assistant trésorerie,70000.00,CHF
+SYN-0114,RH,Recrutement,Chargée de recrutement,92000.00,CHF
+SYN-0115,RH,Paie et administration,Gestionnaire paie,83000.00,CHF
+SYN-0116,RH,Développement RH,Chargé de développement RH,94000.00,CHF
+SYN-0117,RH,Relations sociales,Juriste RH,110000.00,CHF
+SYN-0118,IT,Infrastructure,Ingénieur systèmes senior,118000.00,CHF
+SYN-0119,IT,Développement,Développeur,98000.00,CHF
+SYN-0120,IT,Support utilisateurs,Technicien support niveau 2,90000.00,CHF
+SYN-0121,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0122,Finance,Comptabilité,Comptable,86000.00,CHF
+SYN-0123,Finance,Contrôle de gestion,Contrôleur de gestion,99000.00,CHF
+SYN-0124,Finance,Trésorerie,Gestionnaire de trésorerie,94000.00,CHF
+SYN-0125,RH,Recrutement,Assistante recrutement,71000.00,CHF
+SYN-0126,RH,Paie et administration,Gestionnaire paie senior,92000.00,CHF
+SYN-0127,RH,Développement RH,Chargée de mobilité,88000.00,CHF
+SYN-0128,RH,Relations sociales,Conseillère santé et sécurité,90000.00,CHF
+SYN-0129,IT,Infrastructure,Ingénieure systèmes,102000.00,CHF
+SYN-0130,IT,Développement,Architecte logiciel,132000.00,CHF
+SYN-0131,IT,Support utilisateurs,Technicien support,78000.00,CHF
+SYN-0132,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0133,Finance,Comptabilité,Assistante comptable,72000.00,CHF
+SYN-0134,Finance,Contrôle de gestion,Analyste financière,85000.00,CHF
+SYN-0135,Finance,Trésorerie,Assistant trésorerie,70000.00,CHF
+SYN-0136,RH,Recrutement,Chargé de recrutement,91000.00,CHF
+SYN-0137,RH,Paie et administration,Gestionnaire paie,84000.00,CHF
+SYN-0138,RH,Développement RH,Conseiller carrières,91000.00,CHF
+SYN-0139,RH,Relations sociales,Assistante relations sociales,76000.00,CHF
+SYN-0140,IT,Infrastructure,Administrateur réseaux,95000.00,CHF
+SYN-0141,IT,Développement,Développeuse senior,119000.00,CHF
+SYN-0142,IT,Support utilisateurs,Technicienne support,74000.00,CHF
+SYN-0143,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0144,Finance,Comptabilité,Comptable senior,102000.00,CHF
+SYN-0145,Finance,Contrôle de gestion,Contrôleuse de gestion senior,112000.00,CHF
+SYN-0146,Finance,Trésorerie,Gestionnaire de trésorerie,94000.00,CHF
+SYN-0147,RH,Recrutement,Chargée de recrutement,92000.00,CHF
+SYN-0148,RH,Paie et administration,Gestionnaire administration du personnel,80000.00,CHF
+SYN-0149,RH,Développement RH,Conseillère formation,98000.00,CHF
+SYN-0150,RH,Relations sociales,Juriste RH,110000.00,CHF
+SYN-0151,IT,Infrastructure,Ingénieur systèmes senior,118000.00,CHF
+SYN-0152,IT,Développement,Développeur,100000.00,CHF
+SYN-0153,IT,Support utilisateurs,Technicien support niveau 2,90000.00,CHF
+SYN-0154,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0155,Finance,Comptabilité,Comptable,91000.00,CHF
+SYN-0156,Finance,Contrôle de gestion,Contrôleur de gestion,99000.00,CHF
+SYN-0157,Finance,Trésorerie,Assistant trésorerie,70000.00,CHF
+SYN-0158,RH,Recrutement,Assistante recrutement,71000.00,CHF
+SYN-0159,RH,Paie et administration,Assistant administration du personnel,68000.00,CHF
+SYN-0160,RH,Développement RH,Chargé de développement RH,94000.00,CHF
+SYN-0161,RH,Relations sociales,Conseillère santé et sécurité,90000.00,CHF
+SYN-0162,IT,Infrastructure,Ingénieure systèmes,102000.00,CHF
+SYN-0163,IT,Développement,Développeuse junior,84000.00,CHF
+SYN-0164,IT,Support utilisateurs,Technicien support,78000.00,CHF
+SYN-0165,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0166,Finance,Comptabilité,Comptable,86000.00,CHF
+SYN-0167,Finance,Contrôle de gestion,Analyste financière,85000.00,CHF
+SYN-0168,Finance,Trésorerie,Gestionnaire de trésorerie,94000.00,CHF
+SYN-0169,RH,Recrutement,Chargé de recrutement,91000.00,CHF
+SYN-0170,RH,Paie et administration,Gestionnaire paie,83000.00,CHF
+SYN-0171,RH,Développement RH,Chargée de mobilité,88000.00,CHF
+SYN-0172,RH,Relations sociales,Assistante relations sociales,76000.00,CHF
+SYN-0173,IT,Infrastructure,Administrateur réseaux,95000.00,CHF
+SYN-0174,IT,Développement,Développeur,98000.00,CHF
+SYN-0175,IT,Support utilisateurs,Technicienne support,74000.00,CHF
+SYN-0176,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0177,Finance,Comptabilité,Assistante comptable,72000.00,CHF
+SYN-0178,Finance,Contrôle de gestion,Contrôleuse de gestion senior,112000.00,CHF
+SYN-0179,Finance,Trésorerie,Assistant trésorerie,70000.00,CHF
+SYN-0180,RH,Recrutement,Chargée de recrutement,92000.00,CHF
+SYN-0181,RH,Paie et administration,Gestionnaire paie senior,92000.00,CHF
+SYN-0182,RH,Développement RH,Conseiller carrières,91000.00,CHF
+SYN-0183,RH,Relations sociales,Juriste RH,110000.00,CHF
+SYN-0184,IT,Infrastructure,Ingénieur systèmes senior,118000.00,CHF
+SYN-0185,IT,Développement,Architecte logiciel,132000.00,CHF
+SYN-0186,IT,Support utilisateurs,Technicien support niveau 2,90000.00,CHF
+SYN-0187,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0188,Finance,Comptabilité,Comptable senior,102000.00,CHF
+SYN-0189,Finance,Contrôle de gestion,Contrôleur de gestion,99000.00,CHF
+SYN-0190,Finance,Trésorerie,Gestionnaire de trésorerie,94000.00,CHF
+SYN-0191,RH,Recrutement,Assistante recrutement,71000.00,CHF
+SYN-0192,RH,Paie et administration,Gestionnaire paie,84000.00,CHF
+SYN-0193,RH,Développement RH,Conseillère formation,98000.00,CHF
+SYN-0194,RH,Relations sociales,Conseillère santé et sécurité,90000.00,CHF
+SYN-0195,IT,Infrastructure,Ingénieure systèmes,102000.00,CHF
+SYN-0196,IT,Développement,Développeuse senior,119000.00,CHF
+SYN-0197,IT,Support utilisateurs,Technicien support,78000.00,CHF
+SYN-0198,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0199,Finance,Comptabilité,Comptable,91000.00,CHF
+SYN-0200,Finance,Contrôle de gestion,Analyste financière,85000.00,CHF
+SYN-0201,Finance,Trésorerie,Assistant trésorerie,70000.00,CHF
+SYN-0202,RH,Recrutement,Chargé de recrutement,91000.00,CHF
+SYN-0203,RH,Paie et administration,Gestionnaire administration du personnel,80000.00,CHF
+SYN-0204,RH,Développement RH,Chargé de développement RH,94000.00,CHF
+SYN-0205,RH,Relations sociales,Assistante relations sociales,76000.00,CHF
+SYN-0206,IT,Infrastructure,Administrateur réseaux,95000.00,CHF
+SYN-0207,IT,Développement,Développeur,100000.00,CHF
+SYN-0208,IT,Support utilisateurs,Technicienne support,74000.00,CHF
+SYN-0209,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0210,Finance,Comptabilité,Comptable,86000.00,CHF
+SYN-0211,Finance,Contrôle de gestion,Contrôleuse de gestion senior,112000.00,CHF
+SYN-0212,Finance,Trésorerie,Gestionnaire de trésorerie,94000.00,CHF
+SYN-0213,RH,Recrutement,Chargée de recrutement,92000.00,CHF
+SYN-0214,RH,Paie et administration,Assistant administration du personnel,68000.00,CHF
+SYN-0215,RH,Développement RH,Chargée de mobilité,88000.00,CHF
+SYN-0216,RH,Relations sociales,Juriste RH,110000.00,CHF
+SYN-0217,IT,Infrastructure,Ingénieur systèmes senior,118000.00,CHF
+SYN-0218,IT,Développement,Développeuse junior,84000.00,CHF
+SYN-0219,IT,Support utilisateurs,Technicien support niveau 2,90000.00,CHF
+SYN-0220,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0221,Finance,Comptabilité,Assistante comptable,72000.00,CHF
+SYN-0222,Finance,Contrôle de gestion,Contrôleur de gestion,99000.00,CHF
+SYN-0223,Finance,Trésorerie,Assistant trésorerie,70000.00,CHF
+SYN-0224,RH,Recrutement,Assistante recrutement,71000.00,CHF
+SYN-0225,RH,Paie et administration,Gestionnaire paie,83000.00,CHF
+SYN-0226,RH,Développement RH,Conseiller carrières,91000.00,CHF
+SYN-0227,RH,Relations sociales,Conseillère santé et sécurité,90000.00,CHF
+SYN-0228,IT,Infrastructure,Ingénieure systèmes,102000.00,CHF
+SYN-0229,IT,Développement,Développeur,98000.00,CHF
+SYN-0230,IT,Support utilisateurs,Technicien support,78000.00,CHF
+SYN-0231,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0232,Finance,Comptabilité,Comptable senior,102000.00,CHF
+SYN-0233,Finance,Contrôle de gestion,Analyste financière,85000.00,CHF
+SYN-0234,Finance,Trésorerie,Gestionnaire de trésorerie,94000.00,CHF
+SYN-0235,RH,Recrutement,Chargé de recrutement,91000.00,CHF
+SYN-0236,RH,Paie et administration,Gestionnaire paie senior,92000.00,CHF
+SYN-0237,RH,Développement RH,Conseillère formation,98000.00,CHF
+SYN-0238,RH,Relations sociales,Assistante relations sociales,76000.00,CHF
+SYN-0239,IT,Infrastructure,Administrateur réseaux,95000.00,CHF
+SYN-0240,IT,Développement,Architecte logiciel,132000.00,CHF
+SYN-0241,IT,Support utilisateurs,Technicienne support,74000.00,CHF
+SYN-0242,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0243,Finance,Comptabilité,Comptable,91000.00,CHF
+SYN-0244,Finance,Contrôle de gestion,Contrôleuse de gestion senior,112000.00,CHF
+SYN-0245,Finance,Trésorerie,Assistant trésorerie,70000.00,CHF
+SYN-0246,RH,Recrutement,Chargée de recrutement,92000.00,CHF
+SYN-0247,RH,Paie et administration,Gestionnaire paie,84000.00,CHF
+SYN-0248,RH,Développement RH,Chargé de développement RH,94000.00,CHF
+SYN-0249,RH,Relations sociales,Juriste RH,110000.00,CHF
+SYN-0250,IT,Infrastructure,Ingénieur systèmes senior,118000.00,CHF
+SYN-0251,IT,Développement,Développeuse senior,119000.00,CHF
+SYN-0252,IT,Support utilisateurs,Technicien support niveau 2,90000.00,CHF
+SYN-0253,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0254,Finance,Comptabilité,Comptable,86000.00,CHF
+SYN-0255,Finance,Contrôle de gestion,Contrôleur de gestion,99000.00,CHF
+SYN-0256,Finance,Trésorerie,Gestionnaire de trésorerie,94000.00,CHF
+SYN-0257,RH,Recrutement,Assistante recrutement,71000.00,CHF
+SYN-0258,RH,Paie et administration,Gestionnaire administration du personnel,80000.00,CHF
+SYN-0259,RH,Développement RH,Chargée de mobilité,88000.00,CHF
+SYN-0260,RH,Relations sociales,Conseillère santé et sécurité,90000.00,CHF
+SYN-0261,IT,Infrastructure,Ingénieure systèmes,102000.00,CHF
+SYN-0262,IT,Développement,Développeur,100000.00,CHF
+SYN-0263,IT,Support utilisateurs,Technicien support,78000.00,CHF
+SYN-0264,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0265,Finance,Comptabilité,Assistante comptable,72000.00,CHF
+SYN-0266,Finance,Contrôle de gestion,Analyste financière,85000.00,CHF
+SYN-0267,Finance,Trésorerie,Assistant trésorerie,70000.00,CHF
+SYN-0268,RH,Recrutement,Chargé de recrutement,91000.00,CHF
+SYN-0269,RH,Paie et administration,Assistant administration du personnel,68000.00,CHF
+SYN-0270,RH,Développement RH,Conseiller carrières,91000.00,CHF
+SYN-0271,RH,Relations sociales,Assistante relations sociales,76000.00,CHF
+SYN-0272,IT,Infrastructure,Administrateur réseaux,95000.00,CHF
+SYN-0273,IT,Développement,Développeuse junior,84000.00,CHF
+SYN-0274,IT,Support utilisateurs,Technicienne support,74000.00,CHF
+SYN-0275,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0276,Finance,Comptabilité,Comptable senior,102000.00,CHF
+SYN-0277,Finance,Contrôle de gestion,Contrôleuse de gestion senior,112000.00,CHF
+SYN-0278,Finance,Trésorerie,Gestionnaire de trésorerie,94000.00,CHF
+SYN-0279,RH,Recrutement,Chargée de recrutement,92000.00,CHF
+SYN-0280,RH,Paie et administration,Gestionnaire paie,83000.00,CHF
+SYN-0281,RH,Développement RH,Conseillère formation,98000.00,CHF
+SYN-0282,RH,Relations sociales,Juriste RH,110000.00,CHF
+SYN-0283,IT,Infrastructure,Ingénieur systèmes senior,118000.00,CHF
+SYN-0284,IT,Développement,Développeur,98000.00,CHF
+SYN-0285,IT,Support utilisateurs,Technicien support niveau 2,90000.00,CHF
+SYN-0286,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0287,Finance,Comptabilité,Comptable,91000.00,CHF
+SYN-0288,Finance,Contrôle de gestion,Contrôleur de gestion,99000.00,CHF
+SYN-0289,Finance,Trésorerie,Assistant trésorerie,70000.00,CHF
+SYN-0290,RH,Recrutement,Assistante recrutement,71000.00,CHF
+SYN-0291,RH,Paie et administration,Gestionnaire paie senior,92000.00,CHF
+SYN-0292,RH,Développement RH,Chargé de développement RH,94000.00,CHF
+SYN-0293,RH,Relations sociales,Conseillère santé et sécurité,90000.00,CHF
+SYN-0294,IT,Infrastructure,Ingénieure systèmes,102000.00,CHF
+SYN-0295,IT,Développement,Architecte logiciel,132000.00,CHF
+SYN-0296,IT,Support utilisateurs,Technicien support,78000.00,CHF
+SYN-0297,IT,Sécurité,Analyste sécurité,112000.00,CHF
+SYN-0298,Finance,Comptabilité,Comptable,86000.00,CHF
+SYN-0299,Finance,Contrôle de gestion,Analyste financière,85000.00,CHF
+SYN-0300,Finance,Trésorerie,Gestionnaire de trésorerie,94000.00,CHF

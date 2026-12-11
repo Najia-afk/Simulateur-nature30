@@ -1,0 +1,8 @@
+name: nature30_elt
+version: "1.0.0"
+config-version: 2
+profile: nature30_elt
+model-paths: ["models"]
+models:
+  nature30_elt:
+    +materialized: table

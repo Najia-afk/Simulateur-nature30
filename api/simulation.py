@@ -76,6 +76,8 @@ def build_impacts(session, department_id, payload):
         raise ValueError("period outside projection horizon")
     if kind == "retirement" and end != last:
         raise ValueError("retirement must end at the projection horizon")
+    if kind == "retirement" and start.day != 1:
+        raise ValueError("retirement must start on the first day of a month")
 
     if target_type == "employee":
         employee = session.get(Employee, target_id)

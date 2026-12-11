@@ -137,13 +137,7 @@ def _conflicts(scenarios, employees):
     return conflicts
 
 
-def publish(session, scenario_ids, actor, correlation_id):
-    # This row serializes all publishers until commit or rollback.
-    locked = session.execute(update(PublicationState).where(
-        PublicationState.id == 1).values(version=PublicationState.version + 1))
-    if locked.rowcount != 1:
-        raise RuntimeError("publication state missing")
-    version = session.scalar(select(PublicationState.version).where(PublicationState.id == 1))
+def _compose(session, scenario_ids):
     departments, baselines, employees, scenarios = _collect_inputs(session, scenario_ids)
     conflicts = _conflicts(scenarios, employees)
     if conflicts:
@@ -181,6 +175,23 @@ def publish(session, scenario_ids, actor, correlation_id):
             raise ReconciliationError("combined scenario produces a negative amount")
         expected.append((row.department_id, names[row.department_id], row.month, row.amount,
                          etp[row.department_id], nature, external))
+    return expected, digest, scenarios
+
+
+def preview(session, scenario_ids):
+    """Calculate a composition without changing publication state or writing an audit event."""
+    expected, _digest_value, scenarios = _compose(session, scenario_ids)
+    return expected, scenarios
+
+
+def publish(session, scenario_ids, actor, correlation_id):
+    # This row serializes all publishers until commit or rollback.
+    locked = session.execute(update(PublicationState).where(
+        PublicationState.id == 1).values(version=PublicationState.version + 1))
+    if locked.rowcount != 1:
+        raise ReconciliationError("publication state unavailable: initialise the database first")
+    version = session.scalar(select(PublicationState.version).where(PublicationState.id == 1))
+    expected, digest, scenarios = _compose(session, scenario_ids)
     current_id = session.scalar(select(PublicationState.run_id).where(PublicationState.id == 1))
     current = session.get(ReconciliationRun, current_id) if current_id is not None else None
     if (current_id is not None and (current is None or current.version != version - 1)) or (

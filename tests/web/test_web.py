@@ -112,6 +112,7 @@ def test_real_oidc_flow_pkce_server_session_and_logout(app, oidc, monkeypatch):
     assert "HttpOnly" in cookie and "Secure" in cookie and "SameSite=Lax" in cookie
     with client.session_transaction(base_url="https://web.example") as stored:
         assert stored["access_token"] == "secret-access-token"
+        assert isinstance(stored["id_token"], str) and stored["id_token"]
         assert all(not key.startswith("_state_") for key in stored)
     assert client.post("/logout", base_url="https://web.example").status_code == 400
     # Render a protected page using a harmless, authorized API response.
@@ -119,7 +120,15 @@ def test_real_oidc_flow_pkce_server_session_and_logout(app, oidc, monkeypatch):
     monkeypatch.setattr(api, "departments", lambda: [])
     page = client.get("/", base_url="https://web.example")
     csrf_token = re.search(rb'name="csrf_token" value="([^"]+)"', page.data).group(1).decode()
-    assert client.post("/logout", data={"csrf_token": csrf_token}, base_url="https://web.example", headers={"Referer": "https://web.example/"}).status_code == 302
+    logout = client.post("/logout", data={"csrf_token": csrf_token}, base_url="https://web.example", headers={"Referer": "https://web.example/"})
+    assert logout.status_code == 302
+    # RP-initiated logout: the Keycloak browser session is ended too, then the user lands on /login.
+    end_session = urlparse(logout.location)
+    assert end_session.scheme == "https" and end_session.netloc == "iam.example"
+    assert end_session.path == "/realms/nature/protocol/openid-connect/logout"
+    query = parse_qs(end_session.query)
+    assert query["post_logout_redirect_uri"] == ["https://web.example/login"]
+    assert query["client_id"] == ["nature-web"] and query["id_token_hint"][0]
     assert client.get("/", base_url="https://web.example").location.endswith("/login")
 
 

@@ -115,7 +115,7 @@
       "lastName": "Démo",
       "email": "admin@nature30.invalid",
       "emailVerified": true,
-      "enabled": true,
+      "enabled": false,
       "realmRoles": ["admin"],
       "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD_ADMIN}", "temporary": false }]
     },
@@ -125,7 +125,7 @@
       "lastName": "Corboz",
       "email": "finance@nature30.invalid",
       "emailVerified": true,
-      "enabled": true,
+      "enabled": false,
       "realmRoles": ["finance"],
       "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD_FINANCE}", "temporary": false }]
     },
@@ -135,7 +135,7 @@
       "lastName": "Rapin",
       "email": "hr@nature30.invalid",
       "emailVerified": true,
-      "enabled": true,
+      "enabled": false,
       "realmRoles": ["hr"],
       "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD_HR}", "temporary": false }]
     },
@@ -145,7 +145,7 @@
       "lastName": "Rochat",
       "email": "manager-finance@nature30.invalid",
       "emailVerified": true,
-      "enabled": true,
+      "enabled": false,
       "realmRoles": ["manager"],
       "attributes": { "department_id": ["1"] },
       "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD_MANAGER}", "temporary": false }]
@@ -156,7 +156,7 @@
       "lastName": "Girardet",
       "email": "manager-rh@nature30.invalid",
       "emailVerified": true,
-      "enabled": true,
+      "enabled": false,
       "realmRoles": ["manager"],
       "attributes": { "department_id": ["2"] },
       "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD_MANAGER}", "temporary": false }]
@@ -167,7 +167,7 @@
       "lastName": "Gindroz",
       "email": "manager-it@nature30.invalid",
       "emailVerified": true,
-      "enabled": true,
+      "enabled": false,
       "realmRoles": ["manager"],
       "attributes": { "department_id": ["3"] },
       "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD_MANAGER}", "temporary": false }]

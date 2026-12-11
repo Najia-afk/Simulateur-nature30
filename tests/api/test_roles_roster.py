@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from sqlalchemy import create_engine, text
 
 from api.app import age_on, create_app, retirement_date
-from api.models import Base, PublicationState
+from api.models import Base, Employee, PublicationState
 from api.permissions import PERMISSIONS, ROLES, effective_scope
 from api.roster import DEPARTMENTS, monthly_cost
 from api.seed import seed
@@ -119,6 +119,71 @@ def test_employee_roster_visibility_and_salary(env):
     assert client.get("/api/v1/employees?department_id=1", headers=token(["admin"])).status_code == 403
     assert client.get("/api/v1/employees?department_id=9", headers=token(["hr"])).status_code == 404
     assert client.get("/api/v1/employees", headers=token(["hr"])).status_code == 400
+
+
+def test_employee_roster_is_bounded_searchable_and_aggregated_across_300_people(env):
+    client, token = env
+    app = client.application
+    manager = token(["manager"])
+    before = client.get("/api/v1/employees?department_id=1", headers=manager).get_json()
+    with app.extensions["db_factory"].begin() as session:
+        for index in range(1, 301):
+            session.add(Employee(
+                department_id=1, team_id=11, matricule=f"SYN-{index:04d}",
+                first_name="Synthetic", last_name=f"Person{index:03d}",
+                birth_date="1950-06-15" if index % 60 == 0 else "1990-06-15",
+                hire_date="2020-01-01", job_title=f"Analyst {index:03d}",
+                is_manager=False, etp=Decimal("1.00"), annual_salary=Decimal("120000.00"),
+                monthly_cost=Decimal("12000.00"),
+            ))
+
+    collected = []
+    offsets = []
+    offset = 0
+    while True:
+        page = client.get(
+            f"/api/v1/employees?department_id=1&limit=50&offset={offset}", headers=manager
+        ).get_json()
+        offsets.append(page["pagination"]["offset"])
+        collected.extend(member["matricule"] for team in page["teams"] for member in team["members"])
+        if page["pagination"]["next_offset"] is None:
+            break
+        offset = page["pagination"]["next_offset"]
+    assert offsets == [0, 50, 100, 150, 200, 250, 300]
+    assert len(collected) == len(set(collected)) == 312
+    assert collected.count("SYN-0001") == collected.count("SYN-0300") == 1
+
+    searched = client.get(
+        "/api/v1/employees?department_id=1&search=person299", headers=manager
+    ).get_json()
+    assert searched["pagination"]["total"] == 1
+    assert searched["teams"][0]["members"][0]["matricule"] == "SYN-0299"
+    assert searched["totals"] == {
+        "people": before["totals"]["people"] + 300,
+        "etp": str(Decimal(before["totals"]["etp"]) + Decimal("300.00")),
+        "retiring_people": before["totals"]["retiring_people"] + 5,
+        "cost": str(Decimal(before["totals"]["cost"]) + Decimal("3600000.00")),
+        "retiring_cost": str(Decimal(before["totals"]["retiring_cost"]) + Decimal("720000.00")),
+    }
+
+    retiring = client.get(
+        "/api/v1/employees?department_id=1&retiring=1&limit=100", headers=manager
+    ).get_json()
+    assert retiring["pagination"]["total"] == before["totals"]["retiring_people"] + 5
+    retirement_limit = (date.today() + timedelta(days=731)).isoformat()
+    assert all(
+        member["retirement_date"] <= retirement_limit
+        for team in retiring["teams"] for member in team["members"]
+    )
+    assert client.get(
+        "/api/v1/employees?department_id=1&search=%25", headers=manager
+    ).get_json()["pagination"]["total"] == 0
+    assert client.get(
+        "/api/v1/employees?department_id=1&limit=101", headers=manager
+    ).status_code == 400
+    assert client.get(
+        "/api/v1/employees?department_id=1&offset=0&offset=50", headers=manager
+    ).status_code == 400
 
 
 def test_no_team_member_out_earns_the_team_lead():
