@@ -214,6 +214,9 @@ def _write_golden(
                             ensure_ascii=False, separators=(",", ":"),
                         ) + "\n")
             os.replace(temp_rows, rows_path)
+            # NamedTemporaryFile creates 0600 files owned by the pipeline UID; the Golden files are the
+            # hand-over artefact for review and import, so make them readable by the host user.
+            os.chmod(rows_path, 0o644)
             manifest = {
                 "schema_version": 1,
                 "run_id": run_id,
@@ -230,6 +233,7 @@ def _write_golden(
                 json.dump(manifest, output, ensure_ascii=False, sort_keys=True, indent=2)
                 output.write("\n")
             os.replace(temp_manifest, manifest_path)
+            os.chmod(manifest_path, 0o644)
             completed = True
         finally:
             if not completed:
